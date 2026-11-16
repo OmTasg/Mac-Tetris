@@ -60,15 +60,15 @@ final class GameEngine: ObservableObject {
     private let spawnDelayFrames: Int = 0      // 0-frame seamless spawn delay for natural piece emergence
     private var softDropScoreAccumulator: Double = 0
 
-    // Symmetrical, balanced & constant movement speeds (20 cells/sec = 1 cell every 3 frames)
+    // Symmetrical, balanced & constant movement speeds (15 cells/sec = 1 cell every 4 frames)
     private var isLeftHeld: Bool = false
     private var isRightHeld: Bool = false
     private var isContinuouslyHolding: Bool = false
     private var dasCounter: Int = 0
     private var repeatCounter: Int = 0
     private let dasDelay: Int = 5             // ~83ms fast, responsive hold threshold (no laggy freeze)
-    private let arrInterval: Int = 3          // ~50ms smooth, steady glide every 3 frames (matches softDropSpeed)
-    private let softDropSpeed: Int = 3        // ~50ms smooth, controlled drop every 3 frames (20 rows/sec)
+    private let arrInterval: Int = 4          // ~67ms smooth, controlled glide every 4 frames (matches softDropSpeed)
+    private let softDropSpeed: Int = 4        // ~67ms smooth, controlled drop every 4 frames (15 rows/sec)
     private let normalGravitySpeed: Int = 21  // ~350ms per row (matches original DROP_INTERVAL: 350ms)
 
     private let bag = Bag()
