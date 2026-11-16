@@ -60,15 +60,13 @@ final class GameEngine: ObservableObject {
     private let spawnDelayFrames: Int = 0      // 0-frame seamless spawn delay for natural piece emergence
     private var softDropScoreAccumulator: Double = 0
 
-    // Symmetrical, balanced & smooth movement speeds
+    // Symmetrical, balanced & constant movement speeds (20 cells/sec = 1 cell every 3 frames)
     private var isLeftHeld: Bool = false
     private var isRightHeld: Bool = false
-    private var leftHoldTimer: Int = 0
-    private var rightHoldTimer: Int = 0
-    private let dasDelay: Int = 5   // ~83ms hold threshold before auto-repeat
-    private let arrSpeed: Int = 3   // ~50ms smooth, steady glide every 3 frames (20 cols/sec)
-    private let softDropSpeed: Int = 3 // ~50ms smooth, controlled drop every 3 frames (20 rows/sec)
-    private let normalGravitySpeed: Int = 21 // ~350ms per row (matches original DROP_INTERVAL: 350ms)
+    private var lateralCounter: Int = 0
+    private let moveHoldSpeed: Int = 3        // ~50ms smooth, constant glide every 3 frames (matches softDropSpeed)
+    private let softDropSpeed: Int = 3        // ~50ms smooth, controlled drop every 3 frames (20 rows/sec)
+    private let normalGravitySpeed: Int = 21  // ~350ms per row (matches original DROP_INTERVAL: 350ms)
 
     private let bag = Bag()
     private var timer: Timer?
@@ -134,8 +132,7 @@ final class GameEngine: ObservableObject {
         isStackInDangerZone = false
         isLeftHeld = false
         isRightHeld = false
-        leftHoldTimer = 0
-        rightHoldTimer = 0
+        lateralCounter = 0
         gravityCounter = 0
         lockTimer = 0
         lockResets = 0
@@ -179,6 +176,7 @@ final class GameEngine: ObservableObject {
         }
 
         gravityCounter = 0
+        lateralCounter = 0
         lockTimer = 0
         lockResets = 0
         totalGroundFrames = 0
@@ -365,18 +363,22 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    // MARK: - DAS / ARR Key Holding
+    // MARK: - Key Holding (Constant Lateral Movement Matching Down Speed)
     private func handleHolding() {
         if isLeftHeld && !isRightHeld {
-            leftHoldTimer += 1
-            if leftHoldTimer >= dasDelay && (leftHoldTimer - dasDelay) % arrSpeed == 0 {
+            lateralCounter += 1
+            if lateralCounter >= moveHoldSpeed {
+                lateralCounter = 0
                 moveLeft()
             }
         } else if isRightHeld && !isLeftHeld {
-            rightHoldTimer += 1
-            if rightHoldTimer >= dasDelay && (rightHoldTimer - dasDelay) % arrSpeed == 0 {
+            lateralCounter += 1
+            if lateralCounter >= moveHoldSpeed {
+                lateralCounter = 0
                 moveRight()
             }
+        } else {
+            lateralCounter = 0
         }
     }
 
@@ -385,12 +387,12 @@ final class GameEngine: ObservableObject {
             resumeIfPaused()
             if !isLeftHeld {
                 moveLeft()
-                leftHoldTimer = 0
+                lateralCounter = 0
             }
         }
         isLeftHeld = held
         if !held {
-            leftHoldTimer = 0
+            lateralCounter = 0
         }
     }
 
@@ -399,12 +401,12 @@ final class GameEngine: ObservableObject {
             resumeIfPaused()
             if !isRightHeld {
                 moveRight()
-                rightHoldTimer = 0
+                lateralCounter = 0
             }
         }
         isRightHeld = held
         if !held {
-            rightHoldTimer = 0
+            lateralCounter = 0
         }
     }
 
@@ -558,8 +560,7 @@ final class GameEngine: ObservableObject {
         isLeftHeld = false
         isRightHeld = false
         isSoftDropping = false
-        leftHoldTimer = 0
-        rightHoldTimer = 0
+        lateralCounter = 0
         if !isDead && !isPaused {
             flushActiveTime(persist: true)
             isPaused = true
