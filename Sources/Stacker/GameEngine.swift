@@ -47,7 +47,7 @@ final class GameEngine: ObservableObject {
     private var periodicSaveCounter: Int = 0
 
     // Discrete gravity & lock timers
-    private var gravityCounter: Int = 0
+    private var gravityCounter: Double = 0
     private var lockTimer: Int = 0
     private var lockResets: Int = 0
     private var totalGroundFrames: Int = 0
@@ -60,16 +60,17 @@ final class GameEngine: ObservableObject {
     private let spawnDelayFrames: Int = 0      // 0-frame seamless spawn delay for natural piece emergence
     private var softDropScoreAccumulator: Double = 0
 
-    // Symmetrical, balanced & constant movement speeds (15 cells/sec = 1 cell every 4 frames)
+    // Symmetrical, balanced & calibrated movement speeds (~18.5 cells/sec, tuned right between 3 and 4 frames)
     private var isLeftHeld: Bool = false
     private var isRightHeld: Bool = false
     private var isContinuouslyHolding: Bool = false
-    private var dasCounter: Int = 0
-    private var repeatCounter: Int = 0
-    private let dasDelay: Int = 5             // ~83ms fast, responsive hold threshold (no laggy freeze)
-    private let arrInterval: Int = 4          // ~67ms smooth, controlled glide every 4 frames (matches softDropSpeed)
-    private let softDropSpeed: Int = 4        // ~67ms smooth, controlled drop every 4 frames (15 rows/sec)
-    private let normalGravitySpeed: Int = 21  // ~350ms per row (matches original DROP_INTERVAL: 350ms)
+    private var dasCounter: Double = 0
+    private var repeatCounter: Double = 0
+    private let dasDelay: Double = 5.0            // ~83ms fast, responsive hold threshold (no laggy freeze)
+    private let glideInterval: Double = 3.25      // ~54ms (18.5 cells/sec) - calibrated sweet spot
+    private var arrInterval: Double { glideInterval }
+    private var softDropSpeed: Double { glideInterval }
+    private let normalGravitySpeed: Double = 21.0 // ~350ms per row (matches original DROP_INTERVAL: 350ms)
 
     private let bag = Bag()
     private var timer: Timer?
@@ -262,11 +263,11 @@ final class GameEngine: ObservableObject {
         if canFall {
             lockTimer = 0
             totalGroundFrames = 0
-            gravityCounter += 1
+            gravityCounter += 1.0
             let dropInterval = isSoftDropping ? softDropSpeed : normalGravitySpeed
 
             if gravityCounter >= dropInterval {
-                gravityCounter = 0
+                gravityCounter -= dropInterval
                 gridY += 1
                 if isSoftDropping {
                     // +20% boost to soft drop (1.2 pts per row, integer-aligned via accumulator)
@@ -388,9 +389,9 @@ final class GameEngine: ObservableObject {
 
         if isContinuouslyHolding {
             // Continuous glide mode: move every arrInterval frames (matches soft-drop rate)
-            repeatCounter += 1
+            repeatCounter += 1.0
             if repeatCounter >= arrInterval {
-                repeatCounter = 0
+                repeatCounter -= arrInterval
                 if isLeftHeld {
                     moveLeft()
                 } else {
@@ -399,7 +400,7 @@ final class GameEngine: ObservableObject {
             }
         } else {
             // Initial press threshold (DAS delay): prevents tap from accidentally repeating
-            dasCounter += 1
+            dasCounter += 1.0
             if dasCounter >= dasDelay {
                 isContinuouslyHolding = true
                 repeatCounter = 0
