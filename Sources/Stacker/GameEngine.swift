@@ -66,7 +66,7 @@ final class GameEngine: ObservableObject {
     private var isContinuouslyHolding: Bool = false
     private var dasCounter: Int = 0
     private var repeatCounter: Int = 0
-    private let dasDelay: Int = 10            // ~167ms hold threshold (prevents accidental repeat on tap)
+    private let dasDelay: Int = 5             // ~83ms fast, responsive hold threshold (no laggy freeze)
     private let arrInterval: Int = 3          // ~50ms smooth, steady glide every 3 frames (matches softDropSpeed)
     private let softDropSpeed: Int = 3        // ~50ms smooth, controlled drop every 3 frames (20 rows/sec)
     private let normalGravitySpeed: Int = 21  // ~350ms per row (matches original DROP_INTERVAL: 350ms)
