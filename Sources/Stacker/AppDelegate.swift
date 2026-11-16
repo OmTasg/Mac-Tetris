@@ -321,36 +321,42 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
             switch event.keyCode {
             // Left Arrow (123) / 'A' (0): Hold to move continuously
             case 123, 0:
-                self.engine.setLeftHeld(isDown)
+                if !event.isARepeat {
+                    self.engine.setLeftHeld(isDown)
+                }
                 return nil
 
             // Right Arrow (124) / 'D' (2): Hold to move continuously
             case 124, 2:
-                self.engine.setRightHeld(isDown)
+                if !event.isARepeat {
+                    self.engine.setRightHeld(isDown)
+                }
                 return nil
 
             // Down Arrow (125) / 'S' (1): Soft Drop (same smooth speed as horizontal move!)
             case 125, 1:
-                self.engine.setSoftDropping(isDown)
+                if !event.isARepeat {
+                    self.engine.setSoftDropping(isDown)
+                }
                 return nil
 
             // Up Arrow (126) / 'W' (13) / 'E' (14): Rotate Clockwise
             case 126, 13, 14:
-                if isDown {
+                if isDown && !event.isARepeat {
                     self.engine.rotate(dir: 1)
                 }
                 return nil
 
             // 'Q' (12): Rotate Counter-Clockwise
             case 12:
-                if isDown {
+                if isDown && !event.isARepeat {
                     self.engine.rotate(dir: -1)
                 }
                 return nil
 
             // Spacebar (49): Unpause when paused, restart when dead, hard drop while playing!
             case 49:
-                if isDown {
+                if isDown && !event.isARepeat {
                     if self.engine.isDead {
                         self.engine.startNewGame()
                     } else if self.engine.isPaused {

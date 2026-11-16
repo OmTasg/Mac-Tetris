@@ -63,8 +63,11 @@ final class GameEngine: ObservableObject {
     // Symmetrical, balanced & constant movement speeds (20 cells/sec = 1 cell every 3 frames)
     private var isLeftHeld: Bool = false
     private var isRightHeld: Bool = false
-    private var lateralCounter: Int = 0
-    private let moveHoldSpeed: Int = 3        // ~50ms smooth, constant glide every 3 frames (matches softDropSpeed)
+    private var isContinuouslyHolding: Bool = false
+    private var dasCounter: Int = 0
+    private var repeatCounter: Int = 0
+    private let dasDelay: Int = 10            // ~167ms hold threshold (prevents accidental repeat on tap)
+    private let arrInterval: Int = 3          // ~50ms smooth, steady glide every 3 frames (matches softDropSpeed)
     private let softDropSpeed: Int = 3        // ~50ms smooth, controlled drop every 3 frames (20 rows/sec)
     private let normalGravitySpeed: Int = 21  // ~350ms per row (matches original DROP_INTERVAL: 350ms)
 
@@ -132,7 +135,9 @@ final class GameEngine: ObservableObject {
         isStackInDangerZone = false
         isLeftHeld = false
         isRightHeld = false
-        lateralCounter = 0
+        isContinuouslyHolding = false
+        dasCounter = 0
+        repeatCounter = 0
         gravityCounter = 0
         lockTimer = 0
         lockResets = 0
@@ -176,10 +181,19 @@ final class GameEngine: ObservableObject {
         }
 
         gravityCounter = 0
-        lateralCounter = 0
+        repeatCounter = 0
         lockTimer = 0
         lockResets = 0
         totalGroundFrames = 0
+
+        // When holding a direction across piece placement, maintain continuous glide
+        // so the new piece moves at constant soft-drop speed without an extra DAS pause:
+        if isLeftHeld || isRightHeld {
+            isContinuouslyHolding = true
+        } else {
+            isContinuouslyHolding = false
+            dasCounter = 0
+        }
     }
 
     func startLoop() {
@@ -365,20 +379,36 @@ final class GameEngine: ObservableObject {
 
     // MARK: - Key Holding (Constant Lateral Movement Matching Down Speed)
     private func handleHolding() {
-        if isLeftHeld && !isRightHeld {
-            lateralCounter += 1
-            if lateralCounter >= moveHoldSpeed {
-                lateralCounter = 0
-                moveLeft()
-            }
-        } else if isRightHeld && !isLeftHeld {
-            lateralCounter += 1
-            if lateralCounter >= moveHoldSpeed {
-                lateralCounter = 0
-                moveRight()
+        guard (isLeftHeld && !isRightHeld) || (isRightHeld && !isLeftHeld) else {
+            dasCounter = 0
+            repeatCounter = 0
+            isContinuouslyHolding = false
+            return
+        }
+
+        if isContinuouslyHolding {
+            // Continuous glide mode: move every arrInterval frames (matches soft-drop rate)
+            repeatCounter += 1
+            if repeatCounter >= arrInterval {
+                repeatCounter = 0
+                if isLeftHeld {
+                    moveLeft()
+                } else {
+                    moveRight()
+                }
             }
         } else {
-            lateralCounter = 0
+            // Initial press threshold (DAS delay): prevents tap from accidentally repeating
+            dasCounter += 1
+            if dasCounter >= dasDelay {
+                isContinuouslyHolding = true
+                repeatCounter = 0
+                if isLeftHeld {
+                    moveLeft()
+                } else {
+                    moveRight()
+                }
+            }
         }
     }
 
@@ -387,13 +417,16 @@ final class GameEngine: ObservableObject {
             resumeIfPaused()
             if !isLeftHeld {
                 moveLeft()
-                lateralCounter = 0
+                dasCounter = 0
+                repeatCounter = 0
+                isContinuouslyHolding = false
             }
+        } else {
+            dasCounter = 0
+            repeatCounter = 0
+            isContinuouslyHolding = false
         }
         isLeftHeld = held
-        if !held {
-            lateralCounter = 0
-        }
     }
 
     func setRightHeld(_ held: Bool) {
@@ -401,13 +434,16 @@ final class GameEngine: ObservableObject {
             resumeIfPaused()
             if !isRightHeld {
                 moveRight()
-                lateralCounter = 0
+                dasCounter = 0
+                repeatCounter = 0
+                isContinuouslyHolding = false
             }
+        } else {
+            dasCounter = 0
+            repeatCounter = 0
+            isContinuouslyHolding = false
         }
         isRightHeld = held
-        if !held {
-            lateralCounter = 0
-        }
     }
 
     func moveLeft() {
@@ -560,7 +596,9 @@ final class GameEngine: ObservableObject {
         isLeftHeld = false
         isRightHeld = false
         isSoftDropping = false
-        lateralCounter = 0
+        isContinuouslyHolding = false
+        dasCounter = 0
+        repeatCounter = 0
         if !isDead && !isPaused {
             flushActiveTime(persist: true)
             isPaused = true
