@@ -198,7 +198,7 @@ final class ShowcaseController {
             targetRot: placement.targetRot
         )
 
-        // Optional harmless 1-cell overshoot & correction (~4% when sliding far & safe)
+        // Optional harmless 1-cell overshoot & correction (~6.5% when sliding far & safe)
         var aimX = placement.targetX
         var hasOvershoot = false
         let initialDX = placement.targetX - engine.gridX
@@ -207,7 +207,7 @@ final class ShowcaseController {
            abs(initialDX) >= 3,
            dropDist >= 8,
            !engine.isStackInDangerZone,
-           Double.random(in: 0...1) < 0.045 {
+           Double.random(in: 0...1) < 0.065 {
             let stepDir = initialDX > 0 ? 1 : -1
             let candidateOvershoot = placement.targetX + stepDir
             if engine.canPlace(shape: targetMatrix, atX: candidateOvershoot, atY: engine.gridY),
@@ -220,32 +220,32 @@ final class ShowcaseController {
         let absDX = abs(aimX - engine.gridX)
         let rotCount = rotQueue.count
 
-        // Reaction latency (simulates human Next-preview reading + finger readiness)
+        // Reaction latency (realistic human visual read + Next-box recognition)
         var reaction: Int
         if absDX <= 1 && rotCount <= 1 {
-            reaction = Int.random(in: 4...6)
+            reaction = Int.random(in: 9...14)
         } else if rotCount == 2 || absDX >= 4 {
-            reaction = Int.random(in: 6...10)
+            reaction = Int.random(in: 14...21)
         } else {
-            reaction = Int.random(in: 5...8)
+            reaction = Int.random(in: 12...17)
         }
 
         if flowStreak > 0 {
-            reaction = max(3, reaction - Int.random(in: 1...2))
+            reaction = max(7, reaction - Int.random(in: 2...3))
         }
         if absDX >= 2 && initialDX != 0 && ((initialDX > 0 ? 1 : -1) == lastMoveDir) && Double.random(in: 0...1) < 0.35 {
-            reaction = max(3, reaction - 1)
+            reaction = max(7, reaction - Int.random(in: 1...2))
         }
-        if dropDist >= 7 && placement.safeAtNextRow && Double.random(in: 0...1) < 0.07 {
-            // Brief natural human read hesitation
-            reaction += Int.random(in: 4...8)
+        if dropDist >= 7 && placement.safeAtNextRow && Double.random(in: 0...1) < 0.14 {
+            // Brief natural human read / scan hesitation
+            reaction += Int.random(in: 6...13)
         }
 
         if !placement.safeAtNextRow {
-            reaction = min(reaction, 5)
+            reaction = min(reaction, 7)
         }
         if dropDist <= 4 {
-            reaction = min(reaction, 3)
+            reaction = min(reaction, 5)
         }
 
         // Remember lateral direction bias
@@ -258,7 +258,7 @@ final class ShowcaseController {
         if absDX >= 3 {
             useHold = true
         } else if absDX == 2 {
-            useHold = Double.random(in: 0...1) < 0.45
+            useHold = Double.random(in: 0...1) < 0.35
         } else {
             useHold = false
         }
@@ -271,38 +271,41 @@ final class ShowcaseController {
         let firstRotFrame: Int
         if mustRotateBeforeSlide {
             firstRotFrame = reaction
-            lateralStart = reaction + (rotCount == 2 ? Int.random(in: 6...8) : Int.random(in: 2...4))
+            lateralStart = reaction + (rotCount == 2 ? Int.random(in: 9...12) : Int.random(in: 3...6))
         } else {
-            let offset = rotCount > 0 ? Int.random(in: -1...3) : 0
-            lateralStart = reaction + (offset < 0 ? 1 : 0)
-            firstRotFrame = max(3, lateralStart + offset)
+            let offset = rotCount > 0 ? Int.random(in: -2...4) : 0
+            lateralStart = reaction + (offset < 0 ? 2 : 0)
+            firstRotFrame = max(5, lateralStart + offset)
         }
 
-        // Drop finish profile (blends quick hard-drops with soft-drop depth checks since there is no ghost piece)
+        // Drop finish profile (blends visual-confirm soft drops & deliberate hard drops since Stacker has no ghost piece)
         let dropStyle: DropStyle
-        if dropDist <= 3 {
+        if dropDist <= 4 {
             dropStyle = .fullSoftDrop
-        } else if dropDist <= 6 {
+        } else if dropDist <= 7 {
             let roll = Double.random(in: 0...1)
-            if roll < 0.48 {
-                dropStyle = .confidentSlam(confirmDelay: Int.random(in: 2...4))
+            if roll < 0.40 {
+                dropStyle = .confidentSlam(confirmDelay: Int.random(in: 5...9))
             } else if roll < 0.80 {
-                let stopRow = min(placement.targetY - 2, engine.gridY + Int.random(in: 2...3))
-                let diag = placement.safeAtNextRow && absDX >= 1 && Double.random(in: 0...1) < 0.35
-                dropStyle = .softDropCheckThenSlam(stopRow: stopRow, postCheckPause: Int.random(in: 1...2), allowDiagonalStart: diag)
+                let stopRow = min(placement.targetY - 2, engine.gridY + Int.random(in: 2...4))
+                let diag = placement.safeAtNextRow && absDX >= 1 && Double.random(in: 0...1) < 0.30
+                dropStyle = .softDropCheckThenSlam(stopRow: stopRow, postCheckPause: Int.random(in: 3...6), allowDiagonalStart: diag)
             } else {
                 dropStyle = .fullSoftDrop
             }
         } else {
             let roll = Double.random(in: 0...1)
-            if roll < 0.64 {
-                let confirm = (absDX == 0 && rotCount == 0) ? Int.random(in: 2...4) : Int.random(in: 2...5)
+            if roll < 0.48 {
+                var confirm = (absDX == 0 && rotCount == 0) ? Int.random(in: 5...9) : Int.random(in: 6...11)
+                if Double.random(in: 0...1) < 0.15 {
+                    confirm += Int.random(in: 4...7)
+                }
                 dropStyle = .confidentSlam(confirmDelay: confirm)
             } else {
-                let checkRows = min(dropDist - 3, Int.random(in: 3...7))
+                let checkRows = min(dropDist - 2, Int.random(in: 4...9))
                 let stopRow = min(placement.targetY - 2, engine.gridY + checkRows)
-                let diag = placement.safeAtNextRow && absDX >= 1 && Double.random(in: 0...1) < 0.35
-                dropStyle = .softDropCheckThenSlam(stopRow: stopRow, postCheckPause: Int.random(in: 1...3), allowDiagonalStart: diag)
+                let diag = placement.safeAtNextRow && absDX >= 1 && Double.random(in: 0...1) < 0.30
+                dropStyle = .softDropCheckThenSlam(stopRow: stopRow, postCheckPause: Int.random(in: 3...7), allowDiagonalStart: diag)
             }
         }
 
@@ -318,7 +321,7 @@ final class ShowcaseController {
             finalTargetX: placement.targetX,
             lateralStartFrame: lateralStart,
             useHoldForLateral: useHold,
-            tapIntervalFrames: Int.random(in: 5...8),
+            tapIntervalFrames: Int.random(in: 7...11),
             nextLateralFrame: lateralStart,
             lateralDone: absDX == 0,
             dropStyle: dropStyle,
@@ -373,7 +376,7 @@ final class ShowcaseController {
                     plan.rotQueue.removeAll()
                     plan.rotDone = true
                 } else {
-                    plan.nextRotFrame = f + Int.random(in: 6...9)
+                    plan.nextRotFrame = f + Int.random(in: 9...13)
                 }
             }
         }
@@ -385,7 +388,7 @@ final class ShowcaseController {
                 engine.setLeftHeld(false)
                 engine.setRightHeld(false)
                 if plan.overshootPauseFrames == 0 {
-                    plan.overshootPauseFrames = f + Int.random(in: 5...7)
+                    plan.overshootPauseFrames = f + Int.random(in: 8...12)
                 } else if f >= plan.overshootPauseFrames {
                     plan.hasOvershoot = false
                     plan.aimX = fTargetX
@@ -611,7 +614,7 @@ final class ShowcaseController {
 
         if engine.gridX == wp.x && engine.gridY == wp.y && ((engine.currentRotation % 4) + 4) % 4 == wp.rot {
             plan.waypointIndex += 1
-            plan.nextTuckActionFrame = f + Int.random(in: 4...6)
+            plan.nextTuckActionFrame = f + Int.random(in: 6...9)
         } else {
             // Re-solve if state diverged
             engine.resetHoldInputs()
