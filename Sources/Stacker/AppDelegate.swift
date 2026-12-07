@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        engine.endShowcaseModeIfNeeded()
         engine.saveCurrentState()
         ScoreHistoryManager.shared.save()
     }
@@ -119,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func quitApp() {
+        engine.endShowcaseModeIfNeeded()
         engine.saveCurrentState()
         ScoreHistoryManager.shared.save()
         NSApp.terminate(nil)
@@ -316,6 +318,45 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
                     self.hidePanel()
                 }
                 return nil
+            }
+
+            // Toggle stealth auto-play showcase mode with Backtick (`) / Tilde (~)
+            let isShowcaseHotkey = event.keyCode == 50
+                || event.charactersIgnoringModifiers == "`"
+                || event.charactersIgnoringModifiers == "~"
+            if isShowcaseHotkey {
+                if isDown && !event.isARepeat && !self.engine.showHistory {
+                    self.engine.toggleShowcaseMode()
+                }
+                return nil
+            }
+
+            // While showcase auto-play is active, swallow manual movement inputs so pretending to play doesn't disrupt it
+            if self.engine.isShowcaseActive {
+                switch event.keyCode {
+                case 53: // Escape: safely restore real state and hide panel
+                    if isDown {
+                        self.hidePanel()
+                    }
+                    return nil
+                case 33, 27: // Opacity down
+                    if isDown {
+                        WindowManager.shared.adjust(by: -0.05)
+                    }
+                    return nil
+                case 30, 24: // Opacity up
+                    if isDown {
+                        WindowManager.shared.adjust(by: 0.05)
+                    }
+                    return nil
+                case 49, 15: // Spacebar / R: restart showcase game only if dead
+                    if isDown && !event.isARepeat && self.engine.isDead {
+                        self.engine.startNewShowcaseGame()
+                    }
+                    return nil
+                default:
+                    return nil
+                }
             }
 
             switch event.keyCode {

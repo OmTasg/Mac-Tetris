@@ -249,8 +249,13 @@ final class ScoreHistoryManager: ObservableObject {
     @Published private(set) var analytics: GameAnalytics = GameAnalytics()
 
     init() {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let directoryURL = appSupport.appendingPathComponent("Stacker", isDirectory: true)
+        let directoryURL: URL
+        if let customDir = ProcessInfo.processInfo.environment["STACKER_DATA_DIR"], !customDir.isEmpty {
+            directoryURL = URL(fileURLWithPath: customDir, isDirectory: true)
+        } else {
+            let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            directoryURL = appSupport.appendingPathComponent("Stacker", isDirectory: true)
+        }
 
         try? FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
         self.fileURL = directoryURL.appendingPathComponent("scores.json")

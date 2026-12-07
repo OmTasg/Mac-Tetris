@@ -32,13 +32,21 @@ final class GameEngine: ObservableObject {
     @Published var activeModalTab: ModalSheetTab = .leaderboard
     @Published var showHistory: Bool = false {
         didSet {
-            if showHistory && !isDead && !isPaused {
-                autoPause()
+            if showHistory {
+                endShowcaseModeIfNeeded()
+                if !isDead && !isPaused {
+                    autoPause()
+                }
             }
         }
     }
     @Published private(set) var isStackInDangerZone: Bool = false
     @Published var isSpawning: Bool = false
+
+    // Showcase auto-play controller (kept completely off-UI so the board looks indistinguishable from manual play)
+    private(set) var isShowcaseActive: Bool = false
+    private(set) var pieceSpawnCounter: Int = 0
+    private let showcaseController = ShowcaseController()
 
     // Internal un-published time counter to prevent 60Hz SwiftUI invalidations
     var currentRunTime: Double = 0
@@ -56,13 +64,14 @@ final class GameEngine: ObservableObject {
     private let standardLockDelay: Int = 22    // ~366ms generous grace period
     private let softDropLockDelay: Int = 10    // ~166ms comfortable lock window when holding Down
     private var isSoftDropping: Bool = false
+    var isCurrentlySoftDropping: Bool { isSoftDropping }
     private var spawnDelayTimer: Int = 0
     private let spawnDelayFrames: Int = 0      // 0-frame seamless spawn delay for natural piece emergence
     private var softDropScoreAccumulator: Double = 0
 
     // Symmetrical, balanced & calibrated movement speeds (~18.5 cells/sec, tuned right between 3 and 4 frames)
-    private var isLeftHeld: Bool = false
-    private var isRightHeld: Bool = false
+    private(set) var isLeftHeld: Bool = false
+    private(set) var isRightHeld: Bool = false
     private var isContinuouslyHolding: Bool = false
     private var dasCounter: Double = 0
     private var repeatCounter: Double = 0
@@ -95,11 +104,112 @@ final class GameEngine: ObservableObject {
             self.currentRunTime = saved.currentRunTime
             self.isDead = false
             self.isPaused = true
+            self.pieceSpawnCounter = 1
             updateFormattedRunTime()
             updateDangerZoneStatus()
         } else {
             startNewGame()
         }
+    }
+
+    // MARK: - Showcase Auto-Play Mode Lifecycle
+    func toggleShowcaseMode() {
+        guard !StudyLockManager.shared.isLocked && !showHistory else { return }
+        if isShowcaseActive {
+            endShowcaseModeIfNeeded()
+        } else {
+            startShowcaseMode()
+        }
+    }
+
+    private func startShowcaseMode() {
+        guard !isShowcaseActive else { return }
+        flushActiveTime(persist: true)
+        resetHoldInputs()
+
+        showcaseController.captureSnapshot(from: self, bagSnapshot: bag.captureSnapshot())
+        totalPlayTimeAccumulator = 0
+        periodicSaveCounter = 0
+        isShowcaseActive = true
+
+        if isDead {
+            startNewShowcaseGame()
+        } else {
+            isPaused = false
+            startLoop()
+        }
+    }
+
+    func endShowcaseModeIfNeeded() {
+        guard isShowcaseActive else { return }
+        isShowcaseActive = false
+        stopLoop()
+        resetHoldInputs()
+        totalPlayTimeAccumulator = 0
+        periodicSaveCounter = 0
+
+        if let snap = showcaseController.takeSnapshotAndClear() {
+            arena = snap.arena.map { $0 }
+            gridX = snap.gridX
+            gridY = snap.gridY
+            currentShape = snap.currentShape.map { $0 }
+            currentShapeIndex = snap.currentShapeIndex
+            currentRotation = snap.currentRotation
+            nextShapeIndex = snap.nextShapeIndex
+            bag.restoreSnapshot(snap.bagSnapshot)
+            score = snap.score
+            highscore = snap.highscore
+            linesCleared = snap.linesCleared
+            currentRunTime = snap.currentRunTime
+            softDropScoreAccumulator = 0
+            gravityCounter = 0
+            lockTimer = 0
+            lockResets = 0
+            totalGroundFrames = 0
+            spawnDelayTimer = 0
+            isSpawning = false
+            isDead = snap.isDead
+            isPaused = snap.isDead ? false : true
+            pieceSpawnCounter += 1
+            updateFormattedRunTime()
+            updateDangerZoneStatus()
+        }
+    }
+
+    func startNewShowcaseGame() {
+        guard isShowcaseActive else { return }
+        arena = Array(repeating: Array(repeating: 0, count: GameConfig.columns), count: GameConfig.rows)
+        score = 0
+        linesCleared = 0
+        currentRunTime = 0
+        updateFormattedRunTime()
+        isDead = false
+        isPaused = false
+        isStackInDangerZone = false
+        resetHoldInputs()
+        gravityCounter = 0
+        lockTimer = 0
+        lockResets = 0
+        totalGroundFrames = 0
+        spawnDelayTimer = 0
+        isSpawning = false
+        softDropScoreAccumulator = 0
+        showcaseController.resetRunState()
+
+        bag.restoreSnapshot(Bag.Snapshot(bag: [], recentPieces: [], piecesSinceLastI: 0))
+        currentShapeIndex = bag.grabIndex(inDangerZone: false)
+        nextShapeIndex = bag.grabIndex(inDangerZone: false)
+        spawnPiece(shapeIndex: currentShapeIndex)
+        startLoop()
+    }
+
+    func resetHoldInputs() {
+        isLeftHeld = false
+        isRightHeld = false
+        isSoftDropping = false
+        isContinuouslyHolding = false
+        dasCounter = 0
+        repeatCounter = 0
     }
 
     func updateFormattedRunTime() {
@@ -124,6 +234,7 @@ final class GameEngine: ObservableObject {
 
     func startNewGame() {
         guard !StudyLockManager.shared.isLocked else { return }
+        endShowcaseModeIfNeeded()
         flushActiveTime(persist: true)
         arena = Array(repeating: Array(repeating: 0, count: GameConfig.columns), count: GameConfig.rows)
         score = 0
@@ -157,6 +268,7 @@ final class GameEngine: ObservableObject {
 
     private func spawnPiece(shapeIndex: Int) {
         guard let pieceType = TetrominoType(rawValue: shapeIndex) else { return }
+        pieceSpawnCounter += 1
         currentShapeIndex = shapeIndex
         currentRotation = 0
         currentShape = pieceType.allRotationStates[0]
@@ -220,7 +332,6 @@ final class GameEngine: ObservableObject {
         // ONLY counts when actively playing the game
         let delta = 1.0 / 60.0
         currentRunTime += delta
-        totalPlayTimeAccumulator += delta
 
         // Only notify SwiftUI once per second when formatted string changes (avoids 60Hz invalidation storms)
         let currentSec = Int(currentRunTime)
@@ -229,19 +340,22 @@ final class GameEngine: ObservableObject {
             formattedRunTime = formatClockTime(currentRunTime)
         }
 
-        if totalPlayTimeAccumulator >= 1.0 {
-            ScoreHistoryManager.shared.addPlayTime(totalPlayTimeAccumulator, persistImmediately: false)
-            totalPlayTimeAccumulator = 0
-        }
-        if isStackInDangerZone {
-            ScoreHistoryManager.shared.addDangerZoneTime(delta)
-        }
+        if !isShowcaseActive {
+            totalPlayTimeAccumulator += delta
+            if totalPlayTimeAccumulator >= 1.0 {
+                ScoreHistoryManager.shared.addPlayTime(totalPlayTimeAccumulator, persistImmediately: false)
+                totalPlayTimeAccumulator = 0
+            }
+            if isStackInDangerZone {
+                ScoreHistoryManager.shared.addDangerZoneTime(delta)
+            }
 
-        // Periodic disk save every 30 seconds of continuous play to avoid SSD wear
-        periodicSaveCounter += 1
-        if periodicSaveCounter >= 1800 {
-            periodicSaveCounter = 0
-            ScoreHistoryManager.shared.save()
+            // Periodic disk save every 30 seconds of continuous play to avoid SSD wear
+            periodicSaveCounter += 1
+            if periodicSaveCounter >= 1800 {
+                periodicSaveCounter = 0
+                ScoreHistoryManager.shared.save()
+            }
         }
 
         // Spawn delay between pieces (0 by default for instant, seamless emergence)
@@ -252,6 +366,15 @@ final class GameEngine: ObservableObject {
                 spawnPiece(shapeIndex: currentShapeIndex)
             }
             return
+        }
+
+        if isShowcaseActive {
+            showcaseController.beforePhysicsTick(engine: self)
+        }
+        defer {
+            if isShowcaseActive {
+                showcaseController.afterPhysicsTick(engine: self)
+            }
         }
 
         // 1. Smooth horizontal movement when holding keys
@@ -277,7 +400,9 @@ final class GameEngine: ObservableObject {
                         score += whole
                         softDropScoreAccumulator -= Double(whole)
                     }
-                    ScoreHistoryManager.shared.recordSoftDrop()
+                    if !isShowcaseActive {
+                        ScoreHistoryManager.shared.recordSoftDrop()
+                    }
                 }
                 // If piece just landed and completes a line, clear instantly with zero pause!
                 if checkInstantLineClearOnRest() {
@@ -358,6 +483,7 @@ final class GameEngine: ObservableObject {
     }
 
     private func flushActiveTime(persist: Bool = false) {
+        guard !isShowcaseActive else { return }
         if totalPlayTimeAccumulator > 0 {
             ScoreHistoryManager.shared.addPlayTime(totalPlayTimeAccumulator, persistImmediately: persist)
             totalPlayTimeAccumulator = 0
@@ -491,7 +617,9 @@ final class GameEngine: ObservableObject {
             // +20% boost to hard drop score (was rowsDropped * 2)
             score += Int(round(Double(rowsDropped) * 2.4))
         }
-        ScoreHistoryManager.shared.recordHardDrop(rows: rowsDropped)
+        if !isShowcaseActive {
+            ScoreHistoryManager.shared.recordHardDrop(rows: rowsDropped)
+        }
 
         gridY = targetY
         lockPiece()
@@ -582,6 +710,10 @@ final class GameEngine: ObservableObject {
 
     // MARK: - Pause Controls
     func togglePause() {
+        if isShowcaseActive {
+            endShowcaseModeIfNeeded()
+            return
+        }
         guard !isDead else { return }
         flushActiveTime(persist: true)
         isPaused.toggle()
@@ -594,6 +726,7 @@ final class GameEngine: ObservableObject {
     }
 
     func autoPause() {
+        endShowcaseModeIfNeeded()
         isLeftHeld = false
         isRightHeld = false
         isSoftDropping = false
@@ -662,7 +795,9 @@ final class GameEngine: ObservableObject {
             }
         }
 
-        ScoreHistoryManager.shared.recordPiecePlaced(shapeIndex: currentShapeIndex)
+        if !isShowcaseActive {
+            ScoreHistoryManager.shared.recordPiecePlaced(shapeIndex: currentShapeIndex)
+        }
 
         // 1. Immediately clear completed lines FIRST so clutch clears pull blocks downward
         var cleared = 0
@@ -682,7 +817,9 @@ final class GameEngine: ObservableObject {
 
         if cleared > 0 {
             score += Int(round(lineClearScore))
-            ScoreHistoryManager.shared.recordLineClears(count: cleared)
+            if !isShowcaseActive {
+                ScoreHistoryManager.shared.recordLineClears(count: cleared)
+            }
         }
 
         // 2. Check death condition: ONLY end game if settled blocks remain strictly ABOVE the red line (rows 0..<3)
@@ -707,20 +844,24 @@ final class GameEngine: ObservableObject {
         isSpawning = false
         spawnDelayTimer = 0
 
-        saveCurrentState()
+        if !isShowcaseActive {
+            saveCurrentState()
+        }
     }
 
     private func die() {
         isDead = true
         stopLoop()
-        flushActiveTime(persist: true)
-        ScoreHistoryManager.shared.recordGameFinished(score: score, lines: linesCleared, duration: currentRunTime)
-        StateManager.shared.clearState()
+        if !isShowcaseActive {
+            flushActiveTime(persist: true)
+            ScoreHistoryManager.shared.recordGameFinished(score: score, lines: linesCleared, duration: currentRunTime)
+            StateManager.shared.clearState()
+        }
     }
 
     // MARK: - State Persistence
     func saveCurrentState() {
-        guard !isDead else { return }
+        guard !isDead && !isShowcaseActive else { return }
         flushActiveTime(persist: true)
         let state = SavedGameState(
             arenaMatrix: arena,

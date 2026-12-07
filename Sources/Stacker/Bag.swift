@@ -78,5 +78,21 @@ final class Bag {
     func setBag(_ newBag: [Int]) {
         self.bag = newBag.isEmpty ? Array(0..<TetrominoType.allCases.count) : newBag
     }
+
+    struct Snapshot {
+        let bag: [Int]
+        let recentPieces: [Int]
+        let piecesSinceLastI: Int
+    }
+
+    func captureSnapshot() -> Snapshot {
+        Snapshot(bag: bag, recentPieces: recentPieces, piecesSinceLastI: piecesSinceLastI)
+    }
+
+    func restoreSnapshot(_ snapshot: Snapshot) {
+        self.bag = snapshot.bag
+        self.recentPieces = snapshot.recentPieces
+        self.piecesSinceLastI = snapshot.piecesSinceLastI
+    }
 }
 
