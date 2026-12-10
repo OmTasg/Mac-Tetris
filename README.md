@@ -1,95 +1,71 @@
 # Stacker - Falling Tetra Blocks (macOS)
 
-A native macOS floating menu bar recreation of the popular browser puzzle game **Stacker - Falling Tetra Blocks**, matching the authentic visuals, exact scoring formulas, persistent game state, and local high score history.
+A native macOS menu bar puzzle app built in Swift & SwiftUI — floating cleanly above your workspace with persistent game state, study/focus locks, clean-board break prompts, stealth showcase autopilot, and detailed run telemetry.
 
 ---
 
 ## ✨ Features
 
-- **Menu Bar Icon & Floating Popup**:
-  - Sits in the top macOS menu bar with a custom Tetris icon.
-  - Clicking the icon toggles the game window directly underneath.
-  - **Always on top**: Floats above all other applications (`NSWindow.Level.floating`).
-  - **Auto-Close on Click Outside**: Clicking outside the app or switching to another app automatically pauses and closes the window.
-  - **Draggable**: Drag anywhere on screen by clicking and moving the window.
+- **Always-on-Top Menu Bar Overlay**:
+  - Lives in the top macOS menu bar and opens anchored cleanly in the upper-right corner above all windows and full-screen spaces (`NSWindow.Level.floating`).
+  - Automatically pauses and hides when clicking outside the window, switching apps, pressing global `Esc`, or pressing `⌘W`.
+  - **Quick Window Transparency**: Cycle presets (`100%` → `85%` → `70%` → `50%` → `100%`) directly from the bottom-right footer pill or fine-tune in `5%` increments (`30%`–`100%`) via `[`/`-` and `]`/`=` — persisted in `UserDefaults`.
 
-- **Strict Grid Alignment & Visibility**:
-  - All 18 rows are completely visible; the bottom row rests flush on top of the footer with zero obstruction.
-  - Subtle background grid outlines clearly delineate the 10×18 playing field.
-  - Smooth, lag-free key holding (DAS/ARR) glides seamlessly across columns.
-  - Controlled, smooth soft drop speed when holding Down / S.
+- **Study Lock (Focus Timer & Accountability)**:
+  - Lock Stacker out for preset blocks (**15m, 25m, 45m, 60m, 90m, 120m**) or custom **5–180 minute** slider intervals while safely preserving your active board and score.
+  - Persists countdown across restarts and shows remaining time in the footer and right-click menu bar menu.
+  - **Strict Mode & Friction Unlock**: Enable Strict Lock to disable early unlocking completely, or require typing a full accountability sentence character-for-character (with Copy/Paste/Edit menu keybind support) to break a lock early.
+  - Tracks **Completed**, **Total Locked** time, **Gave Up** count, and **Discipline %** across the lock modal, active lock screen, and Stats tab.
 
-- **Linear, Reliable Flips (Rotations)**:
-  - Clean, linear 90° rotations using standard 4-state SRS rotation matrices.
-  - Wall-kick system prevents rotations from clipping through walls or colliding with settled blocks.
+- **Break Guard (Clean-Board Focus Prompt)**:
+  - One-click toggle via the footer bell icon (`🔔`), pressing **`N`**, the Study Lock tab switch, or the right-click menu bar menu; displays a glowing amber **`● Break ON`** pill in the bottom bar when armed.
+  - Detects natural stopping points (clear `0`-block boards, nearly clear `<= 8`-block boards, or clean line clears leaving `<= 12` blocks cleanly at the bottom), automatically pauses the game, and pops open the Study Lock prompt with a one-click **`Lock & Close App`** button.
+  - Includes skip cooldowns and escalating accountability prompts if you choose **Skip Break (Keep Playing)**.
 
-- **Hard Drop (Spacebar)**:
-  - Pressing **Spacebar** instantly hard-drops the tetromino to the bottom and locks it.
-  - Pressing **Spacebar** after dying instantly restarts the game!
+- **Stealth Showcase Autopilot Mode**:
+  - Toggle silently on or off anytime with **`` ` ``** (Backtick / Tilde) — zero UI badges or on-screen indicators so it looks indistinguishable from live manual play.
+  - Runs a 2-ply lookahead bitboard solver with full BFS reachability (including wall-kicks and overhang tucks) paced at a natural ~1.5 pieces/second with human-like reaction jitter, overlapped rotations/glides, visual-check soft drops, and rare 1-cell overshoot corrections.
+  - Absorbs manual gameplay keys while active so tapping along does not interfere, and immediately restores your exact pre-showcase human score, high score, board, piece bag, and timer when toggled off — with zero pollution to saved scores or analytics.
 
-- **Boosted Scoring Formula (+20%)**:
-  - **Piece Placement**: `+12` points for merging a block (boosted from 10).
-  - **Soft Drop / Boost**: `+1.2` points per row while holding Down / S (boosted from 1).
-  - **Hard Drop**: `+2.4` points per row dropped with Spacebar (boosted from 2).
-  - **Line Clear Compound Multiplier**:
-    - 1 line: `90` points (boosted from 75)
-    - 2 lines: `225` points (`90 * 1.5 + 90 = 225`, boosted from 188)
-    - 3 lines: `428` points (`225 * 1.5 + 90 = 427.5`, boosted from 356)
-    - 4 lines (Tetris): `731` points (`427.5 * 1.5 + 90 = 731.25`, boosted from 609)
+- **Tuned Controls, Survival Rules & Anti-Drought 7-Bag**:
+  - **60 FPS Synchronized Input**: Filters macOS key repeats, pairs an `83ms` (`5`-frame) initial hold threshold with matched `3.25`-frame (`~54ms`) glide speed for both lateral holds and soft drops, and clears completed lines instantaneously with zero spawn gap delays.
+  - **15 Playable Rows & Ceiling Amnesty**: Game over occurs only when settled blocks remain strictly above the red ceiling line (`rows 0..<3`), with expanded ground lock delay (`+10` frames) and move resets (`10` vs `6`) when playing near the top.
+  - **Smart 7-Bag Generator**: Prevents I-piece droughts beyond `7–8` pieces, blocks triple consecutive `S`/`Z` floods, and boosts stabilizing piece draws while in the danger zone.
+  - **Compact HUD**: Clean `32pt` top-left Next Piece indicator with geometrically centered previews, live active-only stopwatch (`MM:SS`), and a minimal capsule footer.
 
-- **State Persistence (Close & Reopen)**:
-  - Game state automatically serializes to `~/Library/Application Support/Stacker/gamestate.json`.
-  - Remembers the exact board matrix, current falling piece position, current rotation, upcoming piece, score, and high score.
-  - Reopens in paused state so you never lose a block unexpectedly.
-
-- **Local High Score History & Deep Analytics Dashboard**:
-  - Saved locally to `~/Library/Application Support/Stacker/scores.json`.
-  - Accessible via **"🏆 Scores"** and **"📊 Stats"** buttons in the footer with tabbed navigation:
-    - **Leaderboard Tab**: Top 50 scores with lines cleared, active run durations, and timestamps.
-    - **Analytics Tab**: Deep performance telemetry and insights:
-      - **Player Archetype System**: Dynamic algorithmic titles (*Speed Demon*, *Danger Walker*, *Tetris Architect*, *Endurance Titan*, *Tactical Stacker*).
-      - **Time & Endurance**: All-time active play time, longest survival record, average run length, and **Danger Zone Survival Time** (time spent surviving with the stack near the ceiling line).
-      - **Speed & Pacing**: Pieces Per Minute (PPM), Score Per Minute (SPM), and average score per run.
-      - **Line Clear Mastery**: Visual **Tetris Rate** meter (% of lines cleared from 4-line quad clears) and clear distributions.
-      - **Drop Aggression**: Hard drops vs soft drops ratio, and total distance slammed down.
-      - **Piece Radar**: 7-bag tetromino placement distribution and favorite/most dropped piece.
-  - Active time tracking **strictly counts active gameplay only** (freezes while paused, dead, or backgrounded).
-
-- **Instant 1-Click Window Transparency**:
-  - Direct footer pill (`👁 100%`) lets you cycle window opacity in a single click (`100%` → `85%` → `70%` → `50%` → `100%`).
-  - Shortcut keys `[` / `-` and `]` / `+` let you fine-tune opacity on the fly in 5% increments without lifting your fingers from the keyboard.
-  - Allows you to see through the window to your code editor, terminal, or wallpaper.
-  - Settings are saved automatically to `UserDefaults` and persist across launches.
-  - Authentic, clean Stacker flat neon solid colors on pitch black arena.
+- **Scoring (+20% Boosted), Persistence & Analytics**:
+  - **Scoring**: `+12` per placement, `+1.2`/row soft drop, `+2.4`/row hard drop, and compounding line clears (`90` single, `225` double, `428` triple, `731` Tetris).
+  - **Background Persistence**: Saves active game state (`gamestate.json`) and score/analytics history (`scores.json`) asynchronously to `~/Library/Application Support/Stacker/`, reopening cleanly paused right where you left off.
+  - **Leaderboard & Analytics Modal**: Top 50 scores (with live `LIVE` rank preview when beating your best), strictly active-gameplay time tracking, **Player Archetype** badges (*Danger Walker*, *Tetris Architect*, *Speed Demon*, *Endurance Titan*, *Tactical Stacker*, *Rising Stacker*), **Tetris Rate** meter, **Danger Zone Survival Time**, and **Piece Radar** breakdown.
 
 ---
 
 ## 🎮 Controls
 
-| Action | Primary Key | Secondary Key |
+| Action | Primary Key | Secondary / Alternate |
 | :--- | :--- | :--- |
-| **Move Left** | `Left Arrow` | `A` (Hold to glide smoothly) |
-| **Move Right** | `Right Arrow` | `D` (Hold to glide smoothly) |
-| **Soft Drop** | `Down Arrow` | `S` (Smooth controlled fall) |
-| **Hard Drop (Play)** | `Spacebar` | — |
-| **Restart (After Dying)** | `Spacebar` | Click anywhere |
+| **Move Left / Right** | `Left Arrow` / `Right Arrow` | `A` / `D` (Hold to glide smoothly) |
+| **Soft Drop** | `Down Arrow` | `S` (Matches lateral hold glide speed) |
+| **Hard Drop** | `Spacebar` | — |
 | **Rotate Clockwise** | `Up Arrow` | `W` or `E` |
 | **Rotate Counter-Clockwise** | `Q` | — |
-| **Pause / Resume** | `P` | Click `❚❚` / `▶`, or press any arrow / movement key / Space to resume |
-| **Opacity Down (See-through)** | `[` | `-` (Fine-tune by 5%) |
-| **Opacity Up (Solid)** | `]` | `+` / `=` (Fine-tune by 5%) |
-| **Close / Hide Popup** | `Escape` (Global) / `⌘W` | Click `✕` button on header or click Menu Bar icon |
+| **Pause / Resume** | `P` | Click `❚❚` / `▶`, canvas click, or press any movement key / `Spacebar` |
+| **Restart (After Game Over)** | `Spacebar` | `R` or click Game Over screen (`⌘R` intentionally disabled mid-run) |
+| **Toggle Break Guard** | `N` | Footer `🔔` / `Break ON` pill or right-click menu bar icon |
+| **Toggle Showcase Mode** | `` ` `` (Backtick) | `~` (Restores exact real score & board when turned off) |
+| **Opacity Down / Up** | `[` / `]` | `-` / `=` (`5%` steps) or click footer `%` pill |
+| **Hide Popup Window** | `Escape` (Global) / `⌘W` | Header `✕` button, click outside window, or menu bar icon |
 | **Quit App** | `⌘Q` | Right-click Menu Bar icon → Quit |
 
 ---
 
 ## 🚀 How to Run
 
-Double-click `Stacker.app` or run from terminal:
+Build and launch from terminal:
 ```bash
 ./run.sh
 ```
-Or open directly:
+Or open the bundled app directly:
 ```bash
 open Stacker.app
 ```
