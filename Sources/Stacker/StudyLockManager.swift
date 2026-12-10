@@ -3,6 +3,16 @@ import AppKit
 import SwiftUI
 import Combine
 
+struct BreakNudgePrompt: Equatable {
+    let remainingBlocks: Int
+    let rowHeight: Int
+    let linesJustCleared: Int
+    let boardScore: Int
+    let skipAttemptCount: Int
+    let reasonTitle: String
+    let pressureMessage: String
+}
+
 final class StudyLockManager: ObservableObject {
     static let shared = StudyLockManager()
 
@@ -15,6 +25,16 @@ final class StudyLockManager: ObservableObject {
     @Published private(set) var isStrictLock: Bool = false
     @Published var sessionJustFinished: Bool = false
     @Published var currentQuoteIndex: Int = 0
+
+    // Clean-Board Break Nudge Mode
+    @Published var isBreakNudgeEnabled: Bool = false {
+        didSet {
+            UserDefaults.standard.set(isBreakNudgeEnabled, forKey: "stacker_break_nudge_enabled")
+        }
+    }
+    @Published var activeNudgePrompt: BreakNudgePrompt? = nil
+    @Published private(set) var sessionNudgeSkips: Int = 0
+    @Published private(set) var totalNudgeSkips: Int = 0
 
     // Accountability Tracking
     @Published private(set) var giveUpCount: Int = 0
@@ -86,7 +106,75 @@ final class StudyLockManager: ObservableObject {
         self.giveUpCount = UserDefaults.standard.integer(forKey: "stacker_lock_give_ups")
         self.completedCount = UserDefaults.standard.integer(forKey: "stacker_lock_completed_sessions")
         self.totalLockedMinutes = UserDefaults.standard.integer(forKey: "stacker_lock_total_minutes")
+        self.isBreakNudgeEnabled = UserDefaults.standard.bool(forKey: "stacker_break_nudge_enabled")
+        self.totalNudgeSkips = UserDefaults.standard.integer(forKey: "stacker_break_nudge_skips")
         checkSavedLock()
+    }
+
+    func toggleBreakNudge(engine: GameEngine?) {
+        isBreakNudgeEnabled.toggle()
+        if isBreakNudgeEnabled {
+            engine?.resetBreakWatch(afterSkip: false)
+        } else {
+            activeNudgePrompt = nil
+        }
+    }
+
+    func makeNudgePrompt(remainingBlocks: Int, rowHeight: Int, linesJustCleared: Int, boardScore: Int) -> BreakNudgePrompt {
+        let title: String
+        if remainingBlocks == 0 {
+            title = "CLEAR BOARD — STOP HERE!"
+        } else if remainingBlocks <= 8 {
+            title = "ALMOST CLEAR — LOCK IN!"
+        } else {
+            title = "CLEAN BREAK — BACK TO WORK!"
+        }
+
+        let msg: String
+        if sessionNudgeSkips == 0 {
+            if remainingBlocks == 0 {
+                msg = "0 blocks left (\(boardScore) pts saved). Don't start another tower — lock Stacker and get back to work."
+            } else {
+                let rowUnit = rowHeight == 1 ? "row" : "rows"
+                msg = "Only \(remainingBlocks) blocks across \(rowHeight) \(rowUnit). Best stopping point you'll get — set a lock and close."
+            }
+        } else if sessionNudgeSkips == 1 {
+            msg = "You skipped once already! Clean \(remainingBlocks)-block board right here — lock it before you get pulled back in."
+        } else {
+            msg = "Skipped \(sessionNudgeSkips)x this session! That 'one more piece' loop steals your focus. Lock & close right now."
+        }
+
+        return BreakNudgePrompt(
+            remainingBlocks: remainingBlocks,
+            rowHeight: rowHeight,
+            linesJustCleared: linesJustCleared,
+            boardScore: boardScore,
+            skipAttemptCount: sessionNudgeSkips,
+            reasonTitle: title,
+            pressureMessage: msg
+        )
+    }
+
+    func confirmLockFromNudge(engine: GameEngine) {
+        activeNudgePrompt = nil
+        sessionNudgeSkips = 0
+        engine.autoPause()
+        engine.saveCurrentState()
+        engine.showHistory = false
+        startLock(
+            durationMinutes: setupSelectedMinutes,
+            label: setupSessionLabel,
+            strict: setupStrict
+        )
+    }
+
+    func dismissNudgeAsSkip(engine: GameEngine?) {
+        guard activeNudgePrompt != nil else { return }
+        activeNudgePrompt = nil
+        sessionNudgeSkips += 1
+        totalNudgeSkips += 1
+        UserDefaults.standard.set(totalNudgeSkips, forKey: "stacker_break_nudge_skips")
+        engine?.resetBreakWatch(afterSkip: true)
     }
 
     private func checkSavedLock() {
@@ -116,6 +204,8 @@ final class StudyLockManager: ObservableObject {
         self.sessionLabel = label.isEmpty ? "Study Session" : label
         self.isStrictLock = strict
         self.isLocked = true
+        self.activeNudgePrompt = nil
+        self.sessionNudgeSkips = 0
         self.sessionJustFinished = false
         self.currentQuoteIndex = Int.random(in: 0..<quotes.count)
 

@@ -37,6 +37,8 @@ final class GameEngine: ObservableObject {
                 if !isDead && !isPaused {
                     autoPause()
                 }
+            } else if StudyLockManager.shared.activeNudgePrompt != nil {
+                StudyLockManager.shared.dismissNudgeAsSkip(engine: self)
             }
         }
     }
@@ -47,6 +49,13 @@ final class GameEngine: ObservableObject {
     private(set) var isShowcaseActive: Bool = false
     private(set) var pieceSpawnCounter: Int = 0
     private let showcaseController = ShowcaseController()
+
+    // Clean-board Break Nudge state tracking
+    private var piecesSinceBreakWatch: Int = 0
+    private var clearsSinceBreakWatch: Int = 0
+    private var peakRowsSinceBreakWatch: Int = 0
+    private var breakCooldownTarget: Int = 5
+    private var lastClearedCountInMerge: Int = 0
 
     // Internal un-published time counter to prevent 60Hz SwiftUI invalidations
     var currentRunTime: Double = 0
@@ -262,6 +271,7 @@ final class GameEngine: ObservableObject {
         nextShapeIndex = bag.grabIndex(inDangerZone: isStackInDangerZone)
 
         spawnPiece(shapeIndex: currentShapeIndex)
+        resetBreakWatch(afterSkip: false)
         saveCurrentState()
         startLoop()
     }
@@ -474,12 +484,99 @@ final class GameEngine: ObservableObject {
 
     private func lockPiece() {
         guard !isDead && !isPaused else { return }
+        lastClearedCountInMerge = 0
         mergeCurrentPiece()
-        score += 12 // +20% boost to placement landing score (was 10)
+        if !isDead {
+            score += 12 // +20% boost to placement landing score (was 10)
+        }
         lockTimer = 0
         totalGroundFrames = 0
         gravityCounter = 0
         lockResets = 0
+        if !isDead {
+            evaluateBreakNudgeAfterLock(clearedLines: lastClearedCountInMerge)
+        }
+    }
+
+    // MARK: - Clean-Board Break Nudge Detection
+    func resetBreakWatch(afterSkip: Bool) {
+        let cleanliness = currentArenaCleanliness()
+        piecesSinceBreakWatch = 0
+        clearsSinceBreakWatch = 0
+        peakRowsSinceBreakWatch = cleanliness.rowHeight
+        if afterSkip {
+            breakCooldownTarget = 6
+        } else {
+            // If toggled on mid-game with an existing stack (>= 3 rows), trigger cleanly once cleared
+            breakCooldownTarget = cleanliness.rowHeight >= 3 ? 3 : 5
+        }
+    }
+
+    func currentArenaCleanliness() -> (occupiedCells: Int, rowHeight: Int, holes: Int) {
+        var cells = 0
+        var topRow = GameConfig.rows
+        for r in 0..<GameConfig.rows {
+            var rowHasBlock = false
+            for c in 0..<GameConfig.columns where arena[r][c] > 0 {
+                cells += 1
+                rowHasBlock = true
+            }
+            if rowHasBlock && topRow == GameConfig.rows {
+                topRow = r
+            }
+        }
+        let rowHeight = GameConfig.rows - topRow
+        var holes = 0
+        if topRow < GameConfig.rows {
+            for c in 0..<GameConfig.columns {
+                var seenBlock = false
+                for r in topRow..<GameConfig.rows {
+                    if arena[r][c] > 0 {
+                        seenBlock = true
+                    } else if seenBlock {
+                        holes += 1
+                    }
+                }
+            }
+        }
+        return (cells, rowHeight, holes)
+    }
+
+    private func evaluateBreakNudgeAfterLock(clearedLines: Int) {
+        guard !isShowcaseActive,
+              !isDead,
+              !StudyLockManager.shared.isLocked,
+              StudyLockManager.shared.isBreakNudgeEnabled else {
+            return
+        }
+
+        let clean = currentArenaCleanliness()
+        piecesSinceBreakWatch += 1
+        clearsSinceBreakWatch += clearedLines
+        peakRowsSinceBreakWatch = max(peakRowsSinceBreakWatch, clean.rowHeight)
+
+        let isPerfectClear = (clean.occupiedCells == 0 && clearedLines > 0 && piecesSinceBreakWatch >= 3)
+        guard isPerfectClear || piecesSinceBreakWatch >= breakCooldownTarget else {
+            return
+        }
+
+        let isNearClearAfterClear = (clearedLines > 0 && clean.occupiedCells <= 12 && clean.rowHeight <= 3 && clean.holes <= 1)
+        let isAlmostEmptySteady = (clean.occupiedCells <= 8 && clean.rowHeight <= 2 && clean.holes == 0 && clearsSinceBreakWatch > 0 && piecesSinceBreakWatch >= breakCooldownTarget + 1)
+
+        guard isPerfectClear || isNearClearAfterClear || isAlmostEmptySteady else {
+            return
+        }
+
+        let prompt = StudyLockManager.shared.makeNudgePrompt(
+            remainingBlocks: clean.occupiedCells,
+            rowHeight: clean.rowHeight,
+            linesJustCleared: clearedLines,
+            boardScore: score
+        )
+        StudyLockManager.shared.activeNudgePrompt = prompt
+        activeModalTab = .focusLock
+        showHistory = true
+        NSSound(named: "Tink")?.play()
     }
 
     private func flushActiveTime(persist: Bool = false) {
@@ -816,6 +913,7 @@ final class GameEngine: ObservableObject {
         }
 
         if cleared > 0 {
+            lastClearedCountInMerge = cleared
             score += Int(round(lineClearScore))
             if !isShowcaseActive {
                 ScoreHistoryManager.shared.recordLineClears(count: cleared)

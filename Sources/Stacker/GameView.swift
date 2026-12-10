@@ -228,13 +228,13 @@ struct GameView: View {
 
             // Sleek Modern Footer Bar
             VStack(spacing: 0) {
-                // Subtle 1px hairline border separating arena from footer
+                // Subtle 1px hairline border separating arena from footer (glows amber when Break Guard is active)
                 Rectangle()
-                    .fill(Color.white.opacity(0.08))
+                    .fill(lockManager.isBreakNudgeEnabled && !lockManager.isLocked ? Color.orange.opacity(0.5) : Color.white.opacity(0.08))
                     .frame(height: 1)
 
-                HStack(alignment: .center) {
-                    // Left: Navigation Capsule (Scores, Stats, Study Lock)
+                HStack(alignment: .center, spacing: 5) {
+                    // Left: Navigation Capsule (Scores, Stats, Study Lock, Break Guard)
                     if lockManager.isLocked {
                         HStack(spacing: 5) {
                             // Compact 2-item capsule for Scores & Stats
@@ -275,56 +275,97 @@ struct GameView: View {
                             .help("Study Lock Active - Click to view")
                         }
                     } else {
-                        // Standard 3-item segmented capsule
-                        HStack(spacing: 0) {
-                            footerIconButton(icon: "trophy.fill", helpText: "High Scores") {
-                                engine.activeModalTab = .leaderboard
-                                engine.showHistory = true
+                        HStack(spacing: 5) {
+                            // Standard 4-item segmented capsule (with 1-click Break Guard toggle)
+                            HStack(spacing: 0) {
+                                footerIconButton(icon: "trophy.fill", width: 21, helpText: "High Scores") {
+                                    engine.activeModalTab = .leaderboard
+                                    engine.showHistory = true
+                                }
+                                capsuleDivider
+                                footerIconButton(icon: "chart.bar.xaxis", width: 21, helpText: "Game Stats") {
+                                    engine.activeModalTab = .analytics
+                                    engine.showHistory = true
+                                }
+                                capsuleDivider
+                                footerIconButton(icon: "lock.fill", width: 21, helpText: "Study Lock") {
+                                    engine.activeModalTab = .focusLock
+                                    engine.showHistory = true
+                                }
+                                capsuleDivider
+                                footerIconButton(
+                                    icon: "bell.badge.fill",
+                                    width: 21,
+                                    tint: lockManager.isBreakNudgeEnabled ? .orange : .white.opacity(0.7),
+                                    helpText: "Break Guard: Auto-prompts Study Lock on clear board (Click or press N)"
+                                ) {
+                                    lockManager.toggleBreakNudge(engine: engine)
+                                }
                             }
-                            capsuleDivider
-                            footerIconButton(icon: "chart.bar.xaxis", helpText: "Game Stats") {
-                                engine.activeModalTab = .analytics
-                                engine.showHistory = true
-                            }
-                            capsuleDivider
-                            footerIconButton(icon: "lock.fill", helpText: "Study Lock") {
-                                engine.activeModalTab = .focusLock
-                                engine.showHistory = true
+                            .background(Color.white.opacity(0.07))
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.5))
+
+                            // Active indicator pill that explicitly shows up at the bottom when Break Guard is armed
+                            if lockManager.isBreakNudgeEnabled {
+                                Button(action: {
+                                    lockManager.toggleBreakNudge(engine: engine)
+                                }) {
+                                    HStack(spacing: 3.5) {
+                                        Circle()
+                                            .fill(Color.orange)
+                                            .frame(width: 5, height: 5)
+                                        Text("Break ON")
+                                            .font(.system(size: 9.5, weight: .bold))
+                                            .lineLimit(1)
+                                    }
+                                    .foregroundColor(.orange)
+                                    .padding(.horizontal, 6.5)
+                                    .frame(height: 20)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .background(Color.orange.opacity(0.16))
+                                    .clipShape(Capsule())
+                                    .overlay(Capsule().stroke(Color.orange.opacity(0.55), lineWidth: 0.5))
+                                }
+                                .buttonStyle(.plain)
+                                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                                .help("Break Guard Active - Will prompt Study Lock & close on a clean board (Click or press N to turn off)")
                             }
                         }
-                        .background(Color.white.opacity(0.07))
-                        .clipShape(Capsule())
-                        .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.5))
                     }
 
-                    Spacer()
+                    Spacer(minLength: 2)
 
                     // Center: Monospaced Run Timer
-                    HStack(spacing: 4) {
+                    HStack(spacing: 3.5) {
                         Image(systemName: "stopwatch")
-                            .font(.system(size: 9.5))
+                            .font(.system(size: 9))
                             .foregroundColor(.white.opacity(0.4))
                         Text(engine.formattedRunTime)
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                             .foregroundColor(.white.opacity(0.85))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .help("Session Duration")
 
-                    Spacer()
+                    Spacer(minLength: 2)
 
                     // Right: Opacity Preset Pill
                     Button(action: {
                         windowManager.cyclePreset()
                     }) {
-                        HStack(spacing: 3.5) {
+                        HStack(spacing: 3) {
                             Image(systemName: "circle.lefthalf.filled")
-                                .font(.system(size: 9))
+                                .font(.system(size: 8.5))
                             Text(windowManager.formattedOpacity)
-                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                .lineLimit(1)
                         }
                         .foregroundColor(windowManager.paneOpacity < 0.99 ? .cyan : .white.opacity(0.7))
-                        .padding(.horizontal, 7)
+                        .padding(.horizontal, 6.5)
                         .frame(height: 20)
+                        .fixedSize(horizontal: true, vertical: false)
                         .background(windowManager.paneOpacity < 0.99 ? Color.cyan.opacity(0.15) : Color.white.opacity(0.07))
                         .clipShape(Capsule())
                         .overlay(
@@ -346,6 +387,7 @@ struct GameView: View {
         .frame(width: GameConfig.gameWidth, height: GameConfig.totalHeight)
         .clipped()
         .animation(.easeInOut(duration: 0.15), value: engine.showHistory)
+        .animation(.easeInOut(duration: 0.15), value: lockManager.isBreakNudgeEnabled)
     }
 
     private var capsuleDivider: some View {
@@ -354,12 +396,18 @@ struct GameView: View {
             .frame(width: 1, height: 11)
     }
 
-    private func footerIconButton(icon: String, helpText: String, action: @escaping () -> Void) -> some View {
+    private func footerIconButton(
+        icon: String,
+        width: CGFloat = 25,
+        tint: Color = .white.opacity(0.7),
+        helpText: String,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 10.5, weight: .medium))
-                .foregroundColor(.white.opacity(0.7))
-                .frame(width: 25, height: 20)
+                .foregroundColor(tint)
+                .frame(width: width, height: 20)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

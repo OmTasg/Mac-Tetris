@@ -3,14 +3,19 @@ import SwiftUI
 struct ScoreHistoryView: View {
     @ObservedObject var engine: GameEngine
     @ObservedObject private var history = ScoreHistoryManager.shared
+    @ObservedObject private var lockManager = StudyLockManager.shared
 
     var body: some View {
+        let isNudged = lockManager.activeNudgePrompt != nil
+
         ZStack {
-            // Dimmed backdrop
+            // Dimmed backdrop (disable lazy tap-out while pressured by a clean-board break nudge)
             Color.black.opacity(0.85)
                 .ignoresSafeArea()
                 .onTapGesture {
-                    engine.showHistory = false
+                    if !isNudged {
+                        engine.showHistory = false
+                    }
                 }
 
             VStack(spacing: 8) {
@@ -52,17 +57,30 @@ struct ScoreHistoryView: View {
 
                 // Footer
                 HStack {
-                    Spacer()
-                    Button("Close") {
-                        engine.showHistory = false
+                    if isNudged {
+                        Spacer()
+                        Button("Skip Break (Keep Playing)") {
+                            lockManager.dismissNudgeAsSkip(engine: engine)
+                            engine.showHistory = false
+                            engine.unpause()
+                        }
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundColor(.gray.opacity(0.75))
+                        .buttonStyle(.plain)
+                        Spacer()
+                    } else {
+                        Spacer()
+                        Button("Close") {
+                            engine.showHistory = false
+                        }
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 5)
+                        .background(Color.white.opacity(0.2))
+                        .cornerRadius(6)
+                        .buttonStyle(.plain)
                     }
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 5)
-                    .background(Color.white.opacity(0.2))
-                    .cornerRadius(6)
-                    .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 14)
                 .padding(.bottom, 10)
@@ -73,10 +91,13 @@ struct ScoreHistoryView: View {
                     .fill(Color(hex: "#151515"))
                     .overlay(
                         RoundedRectangle(cornerRadius: 14)
-                            .stroke(Color.white.opacity(0.15), lineWidth: 1)
+                            .stroke(
+                                isNudged ? Color.orange.opacity(0.65) : Color.white.opacity(0.15),
+                                lineWidth: isNudged ? 1.5 : 1
+                            )
                     )
             )
-            .shadow(radius: 20)
+            .shadow(color: isNudged ? Color.orange.opacity(0.25) : Color.black.opacity(0.5), radius: 20)
         }
     }
 

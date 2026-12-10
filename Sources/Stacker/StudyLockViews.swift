@@ -419,15 +419,62 @@ struct StudyLockSetupView: View {
     private let presets: [Int] = [15, 25, 45, 60, 90, 120]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Header
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Study Lock / Focus")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(.white)
-                Text("Lock Stacker to focus without downtime distractions.")
-                    .font(.system(size: 10.5))
-                    .foregroundColor(.gray)
+        let isNudged = lockManager.activeNudgePrompt != nil
+
+        VStack(alignment: .leading, spacing: 8) {
+            // Header or Urgent Clean-Board Pressure Banner
+            if let nudge = lockManager.activeNudgePrompt {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Image(systemName: nudge.skipAttemptCount > 0 ? "exclamationmark.triangle.fill" : "flag.checkered")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(nudge.skipAttemptCount > 0 ? .red : .orange)
+                        Text(nudge.reasonTitle)
+                            .font(.system(size: 10.5, weight: .black))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                        Spacer()
+                        Text(nudge.remainingBlocks == 0 ? "0 blk" : "\(nudge.remainingBlocks) blk")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.orange)
+                            .clipShape(Capsule())
+                    }
+
+                    Text(nudge.pressureMessage)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(.white.opacity(0.92))
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(8)
+                .background(
+                    LinearGradient(
+                        colors: [
+                            (nudge.skipAttemptCount > 0 ? Color.red : Color.orange).opacity(0.24),
+                            Color.orange.opacity(0.08)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .cornerRadius(8)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke((nudge.skipAttemptCount > 0 ? Color.red : Color.orange).opacity(0.65), lineWidth: 1)
+                )
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Study Lock / Focus")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white)
+                    Text("Lock Stacker to focus without downtime distractions.")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(.gray)
+                }
             }
 
             // Focus & Accountability Stats Summary Card
@@ -503,7 +550,7 @@ struct StudyLockSetupView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .padding(.vertical, 7)
+            .padding(.vertical, 6)
             .background(Color.white.opacity(0.05))
             .cornerRadius(8)
             .overlay(
@@ -512,26 +559,26 @@ struct StudyLockSetupView: View {
             )
 
             // Presets
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("DURATION")
                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                     .foregroundColor(.gray.opacity(0.8))
 
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 5) {
                     ForEach(presets, id: \.self) { mins in
                         Button(action: {
                             lockManager.setupSelectedMinutes = mins
                         }) {
-                            VStack(spacing: 2) {
+                            VStack(spacing: 1) {
                                 Text(formatPresetLabel(mins))
-                                    .font(.system(size: 12, weight: .bold))
+                                    .font(.system(size: 11.5, weight: .bold))
                                 Text(presetSubtitle(mins))
-                                    .font(.system(size: 8.5))
+                                    .font(.system(size: 8))
                                     .foregroundColor(.gray.opacity(0.8))
                             }
                             .foregroundColor(lockManager.setupSelectedMinutes == mins ? .black : .white)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 38)
+                            .frame(height: 34)
                             .background(lockManager.setupSelectedMinutes == mins ? Color.yellow : Color.white.opacity(0.08))
                             .cornerRadius(8)
                         }
@@ -541,7 +588,7 @@ struct StudyLockSetupView: View {
             }
 
             // Custom Slider
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
                 HStack {
                     Text("Custom Duration")
                         .font(.system(size: 10))
@@ -561,62 +608,112 @@ struct StudyLockSetupView: View {
 
             // Strict Mode Toggle
             HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text("Strict Lock")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 10.5, weight: .semibold))
                         .foregroundColor(.white)
                     Text("Disables emergency phrase unlock")
-                        .font(.system(size: 9))
+                        .font(.system(size: 8.5))
                         .foregroundColor(.gray)
                 }
                 Spacer()
                 Toggle("", isOn: $lockManager.setupStrict)
                     .labelsHidden()
                     .toggleStyle(.switch)
+                    .controlSize(.small)
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.vertical, 5)
             .background(Color.white.opacity(0.05))
             .cornerRadius(8)
+
+            // Clean-Board Auto-Prompt Toggle (shown when configuring normally)
+            if !isNudged {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "bell.badge.fill")
+                                .font(.system(size: 9))
+                                .foregroundColor(lockManager.isBreakNudgeEnabled ? .orange : .gray)
+                            Text("Break Guard")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundColor(.white)
+                        }
+                        Text("Prompts to lock & close on clear board")
+                            .font(.system(size: 8.5))
+                            .foregroundColor(.gray)
+                    }
+                    Spacer()
+                    Toggle("", isOn: Binding(
+                        get: { lockManager.isBreakNudgeEnabled },
+                        set: { newVal in
+                            if newVal != lockManager.isBreakNudgeEnabled {
+                                lockManager.toggleBreakNudge(engine: engine)
+                            }
+                        }
+                    ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(lockManager.isBreakNudgeEnabled ? Color.orange.opacity(0.10) : Color.white.opacity(0.05))
+                .cornerRadius(8)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(lockManager.isBreakNudgeEnabled ? Color.orange.opacity(0.35) : Color.clear, lineWidth: 0.5)
+                )
+            }
 
             // Saved Game Note
             HStack(spacing: 6) {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundColor(.green)
-                    .font(.system(size: 10))
-                Text("Your active game and score are safely saved.")
+                    .font(.system(size: 9.5))
+                Text("Board & score saved safely before locking.")
                     .font(.system(size: 9.5))
                     .foregroundColor(.gray.opacity(0.9))
             }
 
-            // Start Lock Button
+            // Primary Start Lock Button
             Button(action: {
-                engine.saveCurrentState()
-                engine.autoPause()
-                engine.showHistory = false
-                lockManager.startLock(
-                    durationMinutes: lockManager.setupSelectedMinutes,
-                    label: lockManager.setupSessionLabel,
-                    strict: lockManager.setupStrict
-                )
+                if isNudged {
+                    lockManager.confirmLockFromNudge(engine: engine)
+                    AppDelegate.shared?.hidePanel()
+                } else {
+                    engine.saveCurrentState()
+                    engine.autoPause()
+                    engine.showHistory = false
+                    lockManager.startLock(
+                        durationMinutes: lockManager.setupSelectedMinutes,
+                        label: lockManager.setupSessionLabel,
+                        strict: lockManager.setupStrict
+                    )
+                }
             }) {
                 HStack(spacing: 6) {
                     Image(systemName: "lock.fill")
                         .font(.system(size: 12))
-                    Text("Lock Stacker for \(lockManager.setupSelectedMinutes)m")
+                    Text(isNudged ? "Lock \(lockManager.setupSelectedMinutes)m & Close App" : "Lock Stacker for \(lockManager.setupSelectedMinutes)m")
                         .font(.system(size: 12.5, weight: .bold))
                 }
                 .foregroundColor(.black)
                 .frame(maxWidth: .infinity)
-                .frame(height: 36)
-                .background(Color.yellow)
+                .frame(height: isNudged ? 38 : 35)
+                .background(
+                    isNudged
+                    ? AnyShapeStyle(LinearGradient(colors: [Color.yellow, Color.orange], startPoint: .leading, endPoint: .trailing))
+                    : AnyShapeStyle(Color.yellow)
+                )
                 .cornerRadius(8)
+                .shadow(color: isNudged ? Color.orange.opacity(0.45) : .clear, radius: 8, x: 0, y: 2)
             }
             .buttonStyle(.plain)
-            .padding(.top, 4)
+            .padding(.top, 2)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
     }
 
     private func formatPresetLabel(_ mins: Int) -> String {

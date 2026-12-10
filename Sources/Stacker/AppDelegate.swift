@@ -92,6 +92,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(lockItem)
         } else {
             menu.addItem(NSMenuItem(title: "🔒 Study Lock...", action: #selector(openStudyLock), keyEquivalent: "l"))
+            let nudgeItem = NSMenuItem(title: "🔔 Break Guard (Nudge on Clear)", action: #selector(toggleBreakNudgeMenu), keyEquivalent: "n")
+            nudgeItem.state = StudyLockManager.shared.isBreakNudgeEnabled ? .on : .off
+            menu.addItem(nudgeItem)
             menu.addItem(NSMenuItem(title: "Restart Game", action: #selector(restartGame), keyEquivalent: ""))
         }
 
@@ -110,6 +113,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !panel.isVisible {
             showPanel()
         }
+    }
+
+    @objc private func toggleBreakNudgeMenu() {
+        StudyLockManager.shared.toggleBreakNudge(engine: engine)
     }
 
     @objc private func restartGame() {
@@ -333,7 +340,21 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
 
             // While showcase auto-play is active, swallow manual movement inputs so pretending to play doesn't disrupt it
             if self.engine.isShowcaseActive {
-                switch event.keyCode {
+                // Ignore gameplay hotkeys while a modal sheet (Scores, Stats, Study Lock) is open
+            if self.engine.showHistory {
+                if isDown && event.keyCode == 53 {
+                    self.hidePanel()
+                }
+                return nil
+            }
+
+            switch event.keyCode {
+            // 'N' (45): Toggle Clean-Board Break Guard mode
+            case 45:
+                if isDown && !event.isARepeat {
+                    StudyLockManager.shared.toggleBreakNudge(engine: self.engine)
+                }
+                return nil
                 case 53: // Escape: safely restore real state and hide panel
                     if isDown {
                         self.hidePanel()
@@ -359,7 +380,21 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
                 }
             }
 
+            // Ignore gameplay hotkeys while a modal sheet (Scores, Stats, Study Lock) is open
+            if self.engine.showHistory {
+                if isDown && event.keyCode == 53 {
+                    self.hidePanel()
+                }
+                return nil
+            }
+
             switch event.keyCode {
+            // 'N' (45): Toggle Clean-Board Break Guard mode
+            case 45:
+                if isDown && !event.isARepeat {
+                    StudyLockManager.shared.toggleBreakNudge(engine: self.engine)
+                }
+                return nil
             // Left Arrow (123) / 'A' (0): Hold to move continuously
             case 123, 0:
                 if !event.isARepeat {
