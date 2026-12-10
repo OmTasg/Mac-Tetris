@@ -801,7 +801,7 @@ struct AnalyticsDashboardView: View {
                             .font(.system(size: 9, weight: .bold))
                             .foregroundColor(.yellow)
                         Spacer()
-                        Text("10 / 10")
+                        Text("\(CumulativeTierCatalog.allTiers.count) / \(CumulativeTierCatalog.allTiers.count)")
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .foregroundColor(.yellow)
                     }
@@ -829,12 +829,30 @@ struct AnalyticsDashboardView: View {
         let total = cumulativeScore
         let allTiers = CumulativeTierCatalog.allTiers
         let unlockedCount = allTiers.filter { total >= $0.minScore }.count
-        let equippedTier = CumulativeTierCatalog.tier(forReward: history.equippedVisualReward)
+        let activeBackdrop = history.activeBackdrop(for: total)
+        let activeFrame = history.activeFrame(for: total)
+        let activeHUD = history.activeHUDTheme(for: total)
+        let crestOn = history.isHeaderRankBadgeActive(for: total)
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 sectionHeader(title: "CAREER REWARDS (\(unlockedCount)/\(allTiers.count))", icon: "trophy.fill", color: .yellow)
                 Spacer()
+                if history.hasCustomCosmeticsActive {
+                    Button(action: {
+                        history.resetCosmeticsToClassic()
+                    }) {
+                        Text("Classic")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundColor(.white.opacity(0.75))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.white.opacity(0.10)))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 4)
+                    .help("Reset all cosmetics to Pure Classic")
+                }
                 Button(action: {
                     history.showAllRewardTiers.toggle()
                 }) {
@@ -850,18 +868,30 @@ struct AnalyticsDashboardView: View {
                 .buttonStyle(.plain)
             }
 
-            // Quick Summary Row showing currently active style reward
+            // Quick Summary Row showing current purely cosmetic loadout
             HStack(spacing: 8) {
                 Image(systemName: "paintbrush.fill")
                     .font(.system(size: 10))
-                    .foregroundColor(Color(hex: equippedTier.hexColor))
+                    .foregroundColor(Color(hex: CumulativeTierCatalog.currentTier(for: total).hexColor))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Style: \(equippedTier.perkTitle)")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.white)
-                    Text(history.showAllRewardTiers ? "Tap any unlocked tier below to switch" : "Tap View All to swap unlocked board styles")
-                        .font(.system(size: 8.5))
-                        .foregroundColor(.gray)
+                    if history.hasCustomCosmeticsActive {
+                        Text("\(activeBackdrop.displayName) · \(activeFrame.displayName)")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                        Text("HUD: \(activeHUD.displayName)\(crestOn ? " · Top Crest On" : "")")
+                            .font(.system(size: 8.5))
+                            .foregroundColor(.gray)
+                            .lineLimit(1)
+                    } else {
+                        Text("Pure Classic Look")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(.white)
+                        Text(history.showAllRewardTiers ? "Mix & match cosmetic frames, backdrops & HUD" : "Tap View All to equip cosmetic frames & backdrops")
+                            .font(.system(size: 8.5))
+                            .foregroundColor(.gray)
+                            .lineLimit(1)
+                    }
                 }
                 Spacer()
             }
@@ -875,7 +905,7 @@ struct AnalyticsDashboardView: View {
                 VStack(spacing: 5) {
                     ForEach(allTiers) { tier in
                         let unlocked = total >= tier.minScore
-                        let equipped = history.equippedVisualReward == tier.reward
+                        let active = history.isTierRewardActive(tier, currentCumulativeScore: total)
                         let tColor = Color(hex: tier.hexColor)
 
                         HStack(spacing: 8) {
@@ -893,9 +923,16 @@ struct AnalyticsDashboardView: View {
                                     Text("\(tier.numeral). \(tier.title)")
                                         .font(.system(size: 10, weight: .bold))
                                         .foregroundColor(unlocked ? .white : .gray)
+                                        .lineLimit(1)
                                     Text(tier.minScore == 0 ? "Starter" : formatCompactScore(tier.minScore))
                                         .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
                                         .foregroundColor(unlocked ? tColor : .gray.opacity(0.75))
+                                    Text(tier.unlock.categoryLabel)
+                                        .font(.system(size: 7, weight: .bold, design: .monospaced))
+                                        .foregroundColor(unlocked ? tColor.opacity(0.85) : .gray.opacity(0.5))
+                                        .padding(.horizontal, 4)
+                                        .padding(.vertical, 1)
+                                        .background(Capsule().fill(Color.white.opacity(0.06)))
                                 }
 
                                 Text("\(tier.perkTitle) — \(tier.perkDescription)")
@@ -907,16 +944,22 @@ struct AnalyticsDashboardView: View {
                             Spacer(minLength: 4)
 
                             if unlocked {
+                                let buttonTitle: String = {
+                                    if tier.unlock == .classicBase {
+                                        return history.hasCustomCosmeticsActive ? "Reset" : "Active"
+                                    }
+                                    return active ? "Active" : "Equip"
+                                }()
                                 Button(action: {
-                                    history.equipReward(tier.reward, currentCumulativeScore: total)
+                                    history.toggleTierReward(tier, currentCumulativeScore: total)
                                 }) {
-                                    Text(equipped ? "Active" : "Equip")
+                                    Text(buttonTitle)
                                         .font(.system(size: 8.5, weight: .bold))
-                                        .foregroundColor(equipped ? .black : tColor)
+                                        .foregroundColor(active ? .black : tColor)
                                         .padding(.horizontal, 7)
                                         .padding(.vertical, 3)
                                         .background(
-                                            Capsule().fill(equipped ? tColor : tColor.opacity(0.16))
+                                            Capsule().fill(active ? tColor : tColor.opacity(0.16))
                                         )
                                 }
                                 .buttonStyle(.plain)
@@ -925,10 +968,10 @@ struct AnalyticsDashboardView: View {
                         .padding(7)
                         .background(
                             RoundedRectangle(cornerRadius: 8)
-                                .fill(equipped ? tColor.opacity(0.10) : Color.white.opacity(0.04))
+                                .fill(active ? tColor.opacity(0.10) : Color.white.opacity(0.04))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 8)
-                                        .stroke(equipped ? tColor.opacity(0.45) : Color.clear, lineWidth: 0.8)
+                                        .stroke(active ? tColor.opacity(0.45) : Color.clear, lineWidth: 0.8)
                                 )
                         )
                     }

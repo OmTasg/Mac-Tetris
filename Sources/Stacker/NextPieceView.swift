@@ -2,6 +2,7 @@ import SwiftUI
 
 struct NextPieceView: View {
     let shapeIndex: Int
+    var accentColor: Color? = nil
 
     var body: some View {
         let piece = TetrominoType(rawValue: shapeIndex) ?? .t
@@ -48,7 +49,7 @@ struct NextPieceView: View {
                 .fill(Color.white.opacity(0.12))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8)
-                        .stroke(Color.white.opacity(0.15), lineWidth: 0.8)
+                        .stroke((accentColor ?? .white).opacity(accentColor != nil ? 0.36 : 0.15), lineWidth: 0.8)
                 )
         )
     }

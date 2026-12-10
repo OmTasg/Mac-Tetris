@@ -7,37 +7,24 @@ struct GameView: View {
     @ObservedObject private var history = ScoreHistoryManager.shared
 
     var body: some View {
-        let style = history.equippedVisualReward
+        let activeCumScore = history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
+        let activeBackdrop = history.activeBackdrop(for: activeCumScore)
+        let activeFrame = history.activeFrame(for: activeCumScore)
+        let activeHUD = history.activeHUDTheme(for: activeCumScore)
+        let showHeaderRank = !engine.isShowcaseActive && history.isHeaderRankBadgeActive(for: activeCumScore)
+        let currentRankTier = CumulativeTierCatalog.currentTier(for: activeCumScore)
+        let hudTint = hudAccentColor(for: activeHUD)
 
         VStack(spacing: 0) {
-            // Main Playing Area (Canvas + Header + Ceiling Line)
+            // Main Playing Area (Backdrop + Canvas + Header + Ceiling Line)
             ZStack(alignment: .top) {
-                // Pure Solid Black Background
-                Color.black
+                // Cosmetic Arena Backdrop (defaults to pure solid black; blocks always remain 100% pure flat squares)
+                arenaBackdropView(activeBackdrop)
                     .ignoresSafeArea()
 
-                // Main Arena Canvas (Exactly 300 x 540 pt)
-                Canvas { context, size in
+                // Main Arena Canvas (Exactly 300 x 540 pt) — Pure Flat Neon Blocks
+                Canvas { context, _ in
                     let cell = GameConfig.cellSize
-
-                    // Optional subtle micro-grid background guide (unlocked by Tier II & Tier VIII)
-                    if style == .grid || style == .phantom {
-                        let gridColor = Color.white.opacity(0.05)
-                        for col in 1..<GameConfig.columns {
-                            let x = Double(col) * cell
-                            var line = Path()
-                            line.move(to: CGPoint(x: x, y: 0))
-                            line.addLine(to: CGPoint(x: x, y: size.height))
-                            context.stroke(line, with: .color(gridColor), lineWidth: 0.75)
-                        }
-                        for row in 1..<GameConfig.rows {
-                            let y = Double(row) * cell
-                            var line = Path()
-                            line.move(to: CGPoint(x: 0, y: y))
-                            line.addLine(to: CGPoint(x: size.width, y: y))
-                            context.stroke(line, with: .color(gridColor), lineWidth: 0.75)
-                        }
-                    }
 
                     // 1. Settled Arena Blocks
                     for y in 0..<GameConfig.rows {
@@ -50,7 +37,7 @@ struct GameView: View {
                                     width: cell,
                                     height: cell
                                 )
-                                drawCell(in: &context, rect: rect, color: Color.fromIndex(val), style: style)
+                                context.fill(Path(rect), with: .color(Color.fromIndex(val)))
                             }
                         }
                     }
@@ -67,7 +54,7 @@ struct GameView: View {
                                         width: cell,
                                         height: cell
                                     )
-                                    drawCell(in: &context, rect: rect, color: engine.currentColor, style: style)
+                                    context.fill(Path(rect), with: .color(engine.currentColor))
                                 }
                             }
                         }
@@ -75,11 +62,12 @@ struct GameView: View {
                 }
                 .frame(width: GameConfig.gameWidth, height: GameConfig.gameHeight)
 
-                // Red Ceiling Line at Row 4
+                // Red Ceiling Line at Row 3
                 Rectangle()
                     .fill(Color.red)
                     .frame(width: GameConfig.gameWidth, height: 1.5)
                     .offset(y: GameConfig.redLineY)
+                    .allowsHitTesting(false)
 
                 // High Score Text centered directly below red line
                 Button(action: {
@@ -138,12 +126,37 @@ struct GameView: View {
                 // Header UI (Top Controls & Score - No Restart Button)
                 VStack(spacing: 2) {
                     HStack(alignment: .center) {
-                        // Next Piece Indicator on the top-left
-                        NextPieceView(shapeIndex: engine.nextShapeIndex)
+                        // Next Piece Indicator on the top-left (classic 1-piece preview)
+                        NextPieceView(shapeIndex: engine.nextShapeIndex, accentColor: hudTint)
 
                         Spacer()
 
                         HStack(spacing: 6) {
+                            if showHeaderRank {
+                                let badgeColor = Color(hex: currentRankTier.hexColor)
+                                Button(action: {
+                                    engine.activeModalTab = .analytics
+                                    engine.showHistory = true
+                                }) {
+                                    HStack(spacing: 3) {
+                                        Image(systemName: currentRankTier.icon)
+                                            .font(.system(size: 8.5, weight: .bold))
+                                        Text(currentRankTier.numeral)
+                                            .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                                    }
+                                    .foregroundColor(badgeColor)
+                                    .padding(.horizontal, 7)
+                                    .frame(height: 24)
+                                    .background(
+                                        Capsule()
+                                            .fill(badgeColor.opacity(0.14))
+                                            .overlay(Capsule().stroke(badgeColor.opacity(0.42), lineWidth: 0.7))
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .help("Career Rank \(currentRankTier.numeral): \(currentRankTier.title)")
+                            }
+
                             // Pause Button (❚❚ / ▶) on the top-right
                             Button(action: {
                                 engine.togglePause()
@@ -151,10 +164,14 @@ struct GameView: View {
                                 ZStack {
                                     RoundedRectangle(cornerRadius: 8)
                                         .fill(Color.white.opacity(0.18))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 8)
+                                                .stroke((hudTint ?? .clear).opacity(0.35), lineWidth: 0.8)
+                                        )
                                         .frame(width: 32, height: 32)
                                     Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
                                         .font(.system(size: 14, weight: .bold))
-                                        .foregroundColor(.white)
+                                        .foregroundColor(hudTint ?? .white)
                                 }
                             }
                             .buttonStyle(.plain)
@@ -167,10 +184,14 @@ struct GameView: View {
                                 ZStack {
                                     RoundedRectangle(cornerRadius: 8)
                                         .fill(Color.white.opacity(0.18))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 8)
+                                                .stroke((hudTint ?? .clear).opacity(0.35), lineWidth: 0.8)
+                                        )
                                         .frame(width: 32, height: 32)
                                     Image(systemName: "xmark")
                                         .font(.system(size: 13, weight: .bold))
-                                        .foregroundColor(.white.opacity(0.9))
+                                        .foregroundColor((hudTint ?? .white).opacity(0.9))
                                 }
                             }
                             .buttonStyle(.plain)
@@ -181,9 +202,7 @@ struct GameView: View {
                     .padding(.top, 10)
 
                     // Giant Score Display
-                    Text("\(engine.score)")
-                        .font(.system(size: 44, weight: .bold, design: .default))
-                        .foregroundColor(.white)
+                    giantScoreText(theme: activeHUD)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .padding(.top, 2)
@@ -400,82 +419,162 @@ struct GameView: View {
             .background(Color(hex: "#0e0e11"))
         }
         .frame(width: GameConfig.gameWidth, height: GameConfig.totalHeight)
-        .overlay(frameAuraOverlay(style: style))
+        .overlay(windowFrameOverlay(activeFrame))
         .clipped()
         .animation(.easeInOut(duration: 0.15), value: engine.showHistory)
         .animation(.easeInOut(duration: 0.15), value: lockManager.isBreakNudgeEnabled)
     }
 
-    private func drawCell(in context: inout GraphicsContext, rect: CGRect, color: Color, style: ArenaVisualReward) {
-        switch style {
-        case .classic, .grid:
-            context.fill(Path(rect), with: .color(color))
-
-        case .silverWire:
-            context.fill(Path(rect), with: .color(color))
-            context.stroke(
-                Path(rect.insetBy(dx: 0.75, dy: 0.75)),
-                with: .color(.white.opacity(0.30)),
-                lineWidth: 1.0
-            )
-
-        case .bevel, .apex:
-            context.fill(Path(rect), with: .color(color))
-            var topBevel = Path()
-            topBevel.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-            topBevel.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
-            topBevel.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-            context.stroke(topBevel, with: .color(.white.opacity(0.32)), lineWidth: 2.0)
-
-            var bottomShade = Path()
-            bottomShade.move(to: CGPoint(x: rect.maxX, y: rect.minY))
-            bottomShade.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-            bottomShade.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-            context.stroke(bottomShade, with: .color(.black.opacity(0.35)), lineWidth: 2.0)
-
-        case .rounded, .phantom, .solar:
-            let inset = rect.insetBy(dx: 0.85, dy: 0.85)
-            let path = Path(roundedRect: inset, cornerRadius: 4.5)
-            context.fill(path, with: .color(color))
-            if style == .solar {
-                context.stroke(path, with: .color(.white.opacity(0.28)), lineWidth: 0.8)
-            } else if style == .phantom {
-                context.stroke(path, with: .color(.white.opacity(0.22)), lineWidth: 0.8)
-            }
-
-        case .diamond:
-            context.fill(Path(rect), with: .color(color))
-            let gloss = CGRect(x: rect.minX + 1.5, y: rect.minY + 1.5, width: rect.width - 3, height: rect.height * 0.42)
-            context.fill(Path(gloss), with: .color(.white.opacity(0.24)))
-
-        case .obsidian:
-            let inset = rect.insetBy(dx: 0.85, dy: 0.85)
-            let path = Path(roundedRect: inset, cornerRadius: 2.5)
-            context.fill(path, with: .color(color.opacity(0.78)))
-            context.stroke(path, with: .color(color), lineWidth: 1.2)
+    private func hudAccentColor(for theme: CosmeticHUDTheme) -> Color? {
+        switch theme {
+        case .classicWhite: return nil
+        case .frostIce: return Color(hex: "#BAE6FD")
+        case .electricAzure: return Color(hex: "#60A5FA")
+        case .solarAmber: return Color(hex: "#FCD34D")
+        case .crimsonRuby: return Color(hex: "#FB7185")
+        case .apexChromatic: return Color(hex: "#FFE138")
         }
     }
 
     @ViewBuilder
-    private func frameAuraOverlay(style: ArenaVisualReward) -> some View {
-        switch style {
-        case .diamond:
+    private func giantScoreText(theme: CosmeticHUDTheme) -> some View {
+        let baseText = Text("\(engine.score)")
+            .font(.system(size: 44, weight: .bold, design: .default))
+
+        switch theme {
+        case .apexChromatic:
+            baseText
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [Color(hex: "#FF0D72"), Color(hex: "#FFE138"), Color(hex: "#0DC2FF"), Color(hex: "#F538FF")],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+        default:
+            baseText
+                .foregroundColor(hudAccentColor(for: theme) ?? .white)
+        }
+    }
+
+    @ViewBuilder
+    private func arenaBackdropView(_ backdrop: CosmeticBackdrop) -> some View {
+        switch backdrop {
+        case .classicBlack:
+            Color.black
+        case .midnightVignette:
+            ZStack {
+                Color.black
+                RadialGradient(
+                    colors: [Color(hex: "#121622"), Color.black],
+                    center: .center,
+                    startRadius: 10,
+                    endRadius: 310
+                )
+            }
+        case .abyssalSlate:
+            LinearGradient(
+                colors: [Color(hex: "#070D19"), Color(hex: "#03060C"), Color.black],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        case .cobaltDepth:
+            LinearGradient(
+                colors: [Color.black, Color(hex: "#030B1D"), Color(hex: "#071836")],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        case .deepStarfield:
+            ZStack {
+                Color.black
+                starfieldOverlay(tint: .white)
+            }
+        case .emberHorizon:
+            LinearGradient(
+                colors: [Color.black, Color(hex: "#090204"), Color(hex: "#1A050A")],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        case .auroraNight:
+            LinearGradient(
+                colors: [Color(hex: "#04161A"), Color(hex: "#0C051A"), Color.black],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .cosmicVoid:
+            ZStack {
+                LinearGradient(
+                    colors: [Color(hex: "#0A0418"), Color(hex: "#03020A"), Color.black],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                starfieldOverlay(tint: Color(hex: "#C084FC"))
+            }
+        }
+    }
+
+    private func starfieldOverlay(tint: Color) -> some View {
+        Canvas { context, size in
+            let pts: [(Double, Double, Double, Double)] = [
+                (0.11, 0.21, 1.3, 0.28), (0.27, 0.14, 1.0, 0.20), (0.43, 0.27, 1.4, 0.24),
+                (0.68, 0.18, 1.1, 0.30), (0.86, 0.23, 1.5, 0.22), (0.19, 0.39, 1.0, 0.18),
+                (0.54, 0.44, 1.2, 0.25), (0.79, 0.41, 1.4, 0.22), (0.91, 0.56, 1.0, 0.26),
+                (0.08, 0.58, 1.2, 0.22), (0.33, 0.64, 1.5, 0.28), (0.61, 0.68, 1.1, 0.20),
+                (0.84, 0.72, 1.3, 0.24), (0.24, 0.81, 1.4, 0.26), (0.49, 0.86, 1.0, 0.18),
+                (0.73, 0.91, 1.3, 0.25), (0.14, 0.93, 1.1, 0.22), (0.94, 0.88, 1.2, 0.20)
+            ]
+            for (rx, ry, r, alpha) in pts {
+                let rect = CGRect(x: rx * size.width, y: ry * size.height, width: r, height: r)
+                context.fill(Path(ellipseIn: rect), with: .color(tint.opacity(alpha)))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private func windowFrameOverlay(_ frame: CosmeticFrame) -> some View {
+        switch frame {
+        case .none:
+            EmptyView()
+        case .glassHairline:
             RoundedRectangle(cornerRadius: 12)
-                .stroke(Color(hex: "#3877FF").opacity(0.5), lineWidth: 1.5)
+                .stroke(Color.white.opacity(0.24), lineWidth: 1.0)
                 .allowsHitTesting(false)
-        case .obsidian:
+        case .cyanRim:
             RoundedRectangle(cornerRadius: 12)
-                .stroke(Color(hex: "#F538FF").opacity(0.55), lineWidth: 1.5)
+                .stroke(Color(hex: "#0DC2FF").opacity(0.55), lineWidth: 1.25)
                 .allowsHitTesting(false)
-        case .phantom:
+        case .emeraldGlow:
             RoundedRectangle(cornerRadius: 12)
-                .stroke(Color(hex: "#0DFF72").opacity(0.55), lineWidth: 1.5)
+                .stroke(Color(hex: "#0DFF72").opacity(0.52), lineWidth: 1.25)
                 .allowsHitTesting(false)
-        case .solar:
+        case .violetPrism:
             RoundedRectangle(cornerRadius: 12)
-                .stroke(Color(hex: "#FF8E0D").opacity(0.6), lineWidth: 1.5)
+                .stroke(Color(hex: "#A855F7").opacity(0.58), lineWidth: 1.5)
                 .allowsHitTesting(false)
-        case .apex:
+        case .championshipGold:
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(
+                    LinearGradient(
+                        colors: [Color(hex: "#FFE138"), Color(hex: "#FF8E0D")],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ).opacity(0.68),
+                    lineWidth: 1.5
+                )
+                .allowsHitTesting(false)
+        case .dualSpectrum:
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(
+                    LinearGradient(
+                        colors: [Color(hex: "#0DC2FF"), Color(hex: "#F538FF")],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ).opacity(0.72),
+                    lineWidth: 1.5
+                )
+                .allowsHitTesting(false)
+        case .apexPrismatic:
             RoundedRectangle(cornerRadius: 12)
                 .stroke(
                     LinearGradient(
@@ -483,11 +582,9 @@ struct GameView: View {
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 2.0
+                    lineWidth: 1.75
                 )
                 .allowsHitTesting(false)
-        default:
-            EmptyView()
         }
     }
 
