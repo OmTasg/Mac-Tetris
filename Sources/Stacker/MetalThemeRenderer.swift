@@ -70,11 +70,23 @@ final class MetalShaderPipeline {
         return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
     }
 
+    float fbmLow(float2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        float2x2 rot = float2x2(0.80, 0.60, -0.60, 0.80);
+        for (int i = 0; i < 3; i++) {
+            v += a * noise2d(p);
+            p = rot * p * 2.03 + float2(17.1, 31.7);
+            a *= 0.5;
+        }
+        return v;
+    }
+
     float fbm(float2 p) {
         float v = 0.0;
         float a = 0.5;
         float2x2 rot = float2x2(0.80, 0.60, -0.60, 0.80);
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 4; i++) {
             v += a * noise2d(p);
             p = rot * p * 2.03 + float2(17.1, 31.7);
             a *= 0.5;
@@ -193,8 +205,8 @@ final class MetalShaderPipeline {
 
     // Mode 5: Space Odyssey (Volumetric Domain-Warped FBM Nebula + Stars)
     float3 renderSpaceNebula(float2 p, float t) {
-        float2 q = float2(fbm(p * 1.4 + float2(t * 0.04, -t * 0.02)), fbm(p * 1.4 + float2(5.2, 1.3)));
-        float2 r = float2(fbm(p * 1.8 + 1.5 * q + float2(1.7, 9.2)), fbm(p * 1.8 + 1.5 * q + float2(8.3, 2.8) - t * 0.03));
+        float2 q = float2(fbmLow(p * 1.4 + float2(t * 0.04, -t * 0.02)), fbmLow(p * 1.4 + float2(5.2, 1.3)));
+        float2 r = float2(fbmLow(p * 1.8 + 1.5 * q + float2(1.7, 9.2)), fbmLow(p * 1.8 + 1.5 * q + float2(8.3, 2.8) - t * 0.03));
         float f = fbm(p * 1.6 + 1.4 * r);
         float3 c1 = float3(0.02, 0.02, 0.08);
         float3 c2 = float3(0.12, 0.28, 0.72);
@@ -318,24 +330,24 @@ final class MetalShaderPipeline {
             col += float3(0.7, 0.85, 1.0) * smoothstep(0.22, 0.0, length(fract(st) - 0.5)) * 0.48;
         }
 
-        // Curtain raymarch steps above horizon
+        // Curtain raymarch steps above horizon (optimized 10-step fbmLow loop)
         if (p.y > -0.25) {
             float3 auroraAccum = float3(0.0);
-            for (int i = 0; i < 16; i++) {
+            for (int i = 0; i < 10; i++) {
                 float fi = float(i);
-                float depth = 0.8 + fi * 0.18;
+                float depth = 0.8 + fi * 0.28;
                 float2 uv = float2(p.x * depth, (p.y + 0.18) * depth);
-                float curtain = fbm(float2(uv.x * 2.2 + t * 0.16 + fi * 0.08, uv.y * 0.65 - t * 0.11));
-                curtain = pow(smoothstep(0.38, 0.86, curtain), 2.2);
-                float heightFade = exp(-abs(p.y - 0.15 - fi * 0.015) * 3.8);
-                float3 aCol = mix(float3(0.05, 0.96, 0.56), float3(0.58, 0.22, 0.96), fi / 15.0);
-                auroraAccum += aCol * curtain * heightFade * 0.13;
+                float curtain = fbmLow(float2(uv.x * 2.2 + t * 0.16 + fi * 0.11, uv.y * 0.65 - t * 0.11));
+                curtain = pow(smoothstep(0.36, 0.86, curtain), 2.1);
+                float heightFade = exp(-abs(p.y - 0.15 - fi * 0.022) * 3.8);
+                float3 aCol = mix(float3(0.05, 0.96, 0.56), float3(0.58, 0.22, 0.96), fi / 9.0);
+                auroraAccum += aCol * curtain * heightFade * 0.20;
             }
             col += auroraAccum;
         }
 
         // Crisp dark horizon mountain range
-        float ridge = -0.35 + 0.08 * fbm(float2(p.x * 4.5, 1.7));
+        float ridge = -0.35 + 0.08 * fbmLow(float2(p.x * 4.5, 1.7));
         if (p.y < ridge) {
             col *= 0.22;
         }
@@ -359,7 +371,7 @@ final class MetalShaderPipeline {
 
     // Mode 12: Apex Supernova Chromatic Cosmic Plasma
     float3 renderApexPlasma(float2 p, float t) {
-        float2 q = float2(fbm(p * 1.5 + t * 0.12), fbm(p * 1.5 + float2(3.4, 7.1) - t * 0.09));
+        float2 q = float2(fbmLow(p * 1.5 + t * 0.12), fbmLow(p * 1.5 + float2(3.4, 7.1) - t * 0.09));
         float f = fbm(p * 1.9 + 1.8 * q + t * 0.08);
         float3 col = iqPalette(f * 1.3 + length(q) * 0.4 + t * 0.04, float3(0.28, 0.18, 0.34), float3(0.45, 0.42, 0.48), float3(1.0, 1.0, 1.0), float3(0.0, 0.25, 0.60));
         float coreWave = exp(-abs(length(p) - fract(t * 0.22) * 0.85) * 16.0) * 0.45;
@@ -427,7 +439,11 @@ final class ThemeMetalNSView: MTKView, MTKViewDelegate {
     var modeIndex: Int32 = 1
     var intensity: Float = 0.74
     var overlayAlpha: Float = 1.0
+    var externalPaused: Bool = false {
+        didSet { updatePauseState() }
+    }
     private let startTimestamp = ProcessInfo.processInfo.systemUptime
+    private var occlusionObserver: NSObjectProtocol?
 
     init(modeIndex: Int32, intensity: Float, overlayAlpha: Float) {
         self.modeIndex = modeIndex
@@ -436,10 +452,17 @@ final class ThemeMetalNSView: MTKView, MTKViewDelegate {
         super.init(frame: .zero, device: MetalShaderPipeline.shared.device)
         self.wantsLayer = true
         self.layer?.isOpaque = false
+        self.layer?.magnificationFilter = .linear
+        if let metalLayer = self.layer as? CAMetalLayer {
+            metalLayer.maximumDrawableCount = 2
+            metalLayer.presentsWithTransaction = false
+        }
         self.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         self.colorPixelFormat = .bgra8Unorm
-        self.preferredFramesPerSecond = 30
-        self.isPaused = false
+        self.depthStencilPixelFormat = .invalid
+        self.autoResizeDrawable = false
+        self.preferredFramesPerSecond = 24
+        self.isPaused = true
         self.enableSetNeedsDisplay = false
         self.framebufferOnly = true
         self.delegate = self
@@ -450,35 +473,98 @@ final class ThemeMetalNSView: MTKView, MTKViewDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
+    deinit {
+        if let obs = occlusionObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+        isPaused = true
+        delegate = nil
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let obs = occlusionObserver {
+            NotificationCenter.default.removeObserver(obs)
+            occlusionObserver = nil
+        }
+        if let win = window {
+            occlusionObserver = NotificationCenter.default.addObserver(
+                forName: NSWindow.didChangeOcclusionStateNotification,
+                object: win,
+                queue: .main
+            ) { [weak self] _ in
+                self?.updatePauseState()
+            }
+        }
+        updatePauseState()
+    }
+
+    override func viewDidHide() {
+        super.viewDidHide()
+        updatePauseState()
+    }
+
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        updatePauseState()
+    }
+
+    override func layout() {
+        super.layout()
+        // Render fragment shader at crisp 1x logical resolution (75% fewer GPU pixels vs 2x Retina)
+        let w = max(1.0, bounds.width.rounded(.up))
+        let h = max(1.0, bounds.height.rounded(.up))
+        let target = CGSize(width: w, height: h)
+        if drawableSize != target {
+            drawableSize = target
+        }
+        updatePauseState()
+    }
+
+    func updatePauseState() {
+        let shouldRun: Bool
+        if let win = window, !isHiddenOrHasHiddenAncestor, !externalPaused {
+            shouldRun = win.isVisible && win.occlusionState.contains(.visible)
+        } else {
+            shouldRun = false
+        }
+        if isPaused == shouldRun {
+            isPaused = !shouldRun
+        }
+    }
+
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
-        guard let pipeline = MetalShaderPipeline.shared.pipelineState,
-              let queue = MetalShaderPipeline.shared.commandQueue,
-              let passDesc = view.currentRenderPassDescriptor,
-              let drawable = view.currentDrawable,
-              let cmdBuf = queue.makeCommandBuffer(),
-              let encoder = cmdBuf.makeRenderCommandEncoder(descriptor: passDesc) else {
-            return
+        autoreleasepool {
+            guard !isPaused,
+                  let pipeline = MetalShaderPipeline.shared.pipelineState,
+                  let queue = MetalShaderPipeline.shared.commandQueue,
+                  let passDesc = view.currentRenderPassDescriptor,
+                  let drawable = view.currentDrawable,
+                  let cmdBuf = queue.makeCommandBuffer(),
+                  let encoder = cmdBuf.makeRenderCommandEncoder(descriptor: passDesc) else {
+                return
+            }
+
+            let elapsed = Float(ProcessInfo.processInfo.systemUptime - startTimestamp)
+            var uniforms = ShaderUniforms(
+                time: elapsed,
+                width: Float(view.drawableSize.width),
+                height: Float(view.drawableSize.height),
+                mode: modeIndex,
+                intensity: intensity,
+                overlayAlpha: overlayAlpha
+            )
+
+            encoder.setRenderPipelineState(pipeline)
+            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<ShaderUniforms>.stride, index: 0)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            encoder.endEncoding()
+
+            cmdBuf.present(drawable)
+            cmdBuf.commit()
         }
-
-        let elapsed = Float(ProcessInfo.processInfo.systemUptime - startTimestamp)
-        var uniforms = ShaderUniforms(
-            time: elapsed,
-            width: Float(view.drawableSize.width),
-            height: Float(view.drawableSize.height),
-            mode: modeIndex,
-            intensity: intensity,
-            overlayAlpha: overlayAlpha
-        )
-
-        encoder.setRenderPipelineState(pipeline)
-        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<ShaderUniforms>.stride, index: 0)
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        encoder.endEncoding()
-
-        cmdBuf.present(drawable)
-        cmdBuf.commit()
     }
 }
 
@@ -486,14 +572,18 @@ struct MetalThemeShaderView: NSViewRepresentable {
     let modeIndex: Int32
     var intensity: Float = 0.74
     var overlayAlpha: Float = 1.0
+    var paused: Bool = false
 
     func makeNSView(context: Context) -> ThemeMetalNSView {
-        ThemeMetalNSView(modeIndex: modeIndex, intensity: intensity, overlayAlpha: overlayAlpha)
+        let v = ThemeMetalNSView(modeIndex: modeIndex, intensity: intensity, overlayAlpha: overlayAlpha)
+        v.externalPaused = paused
+        return v
     }
 
     func updateNSView(_ nsView: ThemeMetalNSView, context: Context) {
         nsView.modeIndex = modeIndex
         nsView.intensity = intensity
         nsView.overlayAlpha = overlayAlpha
+        nsView.externalPaused = paused
     }
 }

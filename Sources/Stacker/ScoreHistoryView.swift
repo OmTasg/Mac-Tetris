@@ -1006,9 +1006,9 @@ struct CustomizationsTabView: View {
 
         ScrollView(showsIndicators: true) {
             VStack(alignment: .leading, spacing: 10) {
-                // 1. Live Interactive Preview Card (shows animated shader live!)
+                // 1. Live Styled Preview Card (static thumbnail here; live shader runs behind the outer modal so GPU passes never duplicate!)
                 ZStack {
-                    ThemeBackdropView(theme: activeTheme, animate: true, cornerRadius: 10)
+                    ThemeBackdropView(theme: activeTheme, animate: false, cornerRadius: 10)
 
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {

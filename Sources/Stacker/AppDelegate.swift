@@ -234,6 +234,7 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
         }
 
         panel.makeKeyAndOrderFront(nil)
+        WindowManager.shared.isPanelVisible = true
         NSApp.activate(ignoringOtherApps: true)
 
         if !engine.isPaused && !engine.isDead && !StudyLockManager.shared.isLocked {
@@ -246,11 +247,13 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
         engine.previewingTheme = nil
         engine.autoPause()
         engine.stopLoop()
+        WindowManager.shared.isPanelVisible = false
         panel.orderOut(nil)
         removeGlobalMonitors()
     }
 
     func activateAndMakeKey() {
+        WindowManager.shared.isPanelVisible = true
         panel?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }

@@ -32,10 +32,12 @@ struct ThemeBackdropView: View {
     var intensity: Double = 0.74
     var overlayAlpha: Double = 1.0
     var showBaseGradient: Bool = true
+    @ObservedObject private var windowManager = WindowManager.shared
 
     var body: some View {
         let spec = theme.spec
         let useMetal = spec.isAnimated && animate && MetalShaderPipeline.shared.pipelineState != nil
+        let shouldAnimate = animate && windowManager.isPanelVisible
 
         ZStack {
             if showBaseGradient {
@@ -65,15 +67,23 @@ struct ThemeBackdropView: View {
                 MetalThemeShaderView(
                     modeIndex: spec.animationKind.metalModeIndex,
                     intensity: Float(intensity),
-                    overlayAlpha: Float(overlayAlpha)
+                    overlayAlpha: Float(overlayAlpha),
+                    paused: !shouldAnimate
                 )
             }
 
-            // Crisp vector/astronomical/architectural foreground layers paired with Metal shaders or static swatches
+            // Crisp vector/astronomical/architectural layers paired with Metal shaders or static thumbnails
             if spec.animationKind != .none {
                 if spec.isAnimated && animate {
+                    if needsStaticArchitectureLayer(spec.animationKind) {
+                        Canvas { context, size in
+                            drawStaticArchitectureLayer(kind: spec.animationKind, spec: spec, in: &context, size: size)
+                        }
+                        .opacity(overlayAlpha)
+                    }
+
                     if needsForegroundOverlay(spec.animationKind) {
-                        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+                        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !shouldAnimate)) { timeline in
                             let t = timeline.date.timeIntervalSinceReferenceDate
                             Canvas { context, size in
                                 drawForegroundOverlay(kind: spec.animationKind, spec: spec, time: t, in: &context, size: size)
@@ -91,6 +101,21 @@ struct ThemeBackdropView: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .allowsHitTesting(false)
+    }
+
+    private func needsStaticArchitectureLayer(_ kind: ThemeAnimationKind) -> Bool {
+        kind == .midnightCity || kind == .cyberpunkCity
+    }
+
+    private func drawStaticArchitectureLayer(kind: ThemeAnimationKind, spec: StackerThemeSpec, in context: inout GraphicsContext, size: CGSize) {
+        switch kind {
+        case .midnightCity:
+            drawMidnightCityStaticTowers(in: &context, size: size, accent: spec.accentColor, secondary: spec.secondaryAccentColor)
+        case .cyberpunkCity:
+            drawCyberpunkStaticTowers(in: &context, size: size, accent: spec.accentColor, secondary: spec.secondaryAccentColor)
+        default:
+            break
+        }
     }
 
     private func needsForegroundOverlay(_ kind: ThemeAnimationKind) -> Bool {
@@ -118,9 +143,9 @@ struct ThemeBackdropView: View {
         case .spaceOdyssey:
             drawSpaceOdysseyForeground(in: &context, size: size, time: t, accent: accent, secondary: secondary)
         case .midnightCity:
-            drawMidnightCityForeground(in: &context, size: size, time: t, accent: accent, secondary: secondary)
+            drawMidnightCityDynamic(in: &context, size: size, time: t, accent: accent)
         case .cyberpunkCity:
-            drawCyberpunkForeground(in: &context, size: size, time: t, accent: accent, secondary: secondary)
+            drawCyberpunkDynamic(in: &context, size: size, time: t, accent: accent, secondary: secondary)
         case .apexSupernova:
             drawApexConstellations(in: &context, size: size, time: t)
         default:
@@ -155,9 +180,9 @@ struct ThemeBackdropView: View {
         case .spaceOdyssey:
             drawSpaceOdysseyForeground(in: &context, size: size, time: 1.5, accent: accent, secondary: secondary)
         case .midnightCity:
-            drawMidnightCityForeground(in: &context, size: size, time: 1.5, accent: accent, secondary: secondary)
+            drawMidnightCityStaticTowers(in: &context, size: size, accent: accent, secondary: secondary)
         case .cyberpunkCity:
-            drawCyberpunkForeground(in: &context, size: size, time: 1.5, accent: accent, secondary: secondary)
+            drawCyberpunkStaticTowers(in: &context, size: size, accent: accent, secondary: secondary)
         case .gargantua:
             let r = min(w, h) * 0.24
             context.fill(Path(ellipseIn: CGRect(x: w * 0.5 - r, y: h * 0.5 - r, width: r * 2, height: r * 2)), with: .color(.black))
@@ -267,24 +292,26 @@ struct ThemeBackdropView: View {
         }
     }
 
-    private func drawMidnightCityForeground(in context: inout GraphicsContext, size: CGSize, time t: Double, accent: Color, secondary: Color) {
+    private static let midnightBackTowers: [(Double, Double, Double)] = [
+        (0.02, 0.14, 0.50), (0.18, 0.16, 0.42), (0.38, 0.12, 0.46), (0.54, 0.18, 0.38), (0.76, 0.16, 0.47), (0.90, 0.12, 0.54)
+    ]
+
+    private static let midnightFrontTowers: [(Double, Double, Double, Bool)] = [
+        (0.00, 0.12, 0.64, false), (0.10, 0.14, 0.52, true), (0.23, 0.11, 0.62, false),
+        (0.33, 0.15, 0.44, true), (0.47, 0.12, 0.56, false), (0.58, 0.16, 0.40, true),
+        (0.73, 0.13, 0.54, false), (0.85, 0.16, 0.60, true)
+    ]
+
+    private func drawMidnightCityStaticTowers(in context: inout GraphicsContext, size: CGSize, accent: Color, secondary: Color) {
         let w = size.width
         let h = size.height
 
-        let backTowers: [(Double, Double, Double)] = [
-            (0.02, 0.14, 0.50), (0.18, 0.16, 0.42), (0.38, 0.12, 0.46), (0.54, 0.18, 0.38), (0.76, 0.16, 0.47), (0.90, 0.12, 0.54)
-        ]
-        for b in backTowers {
+        for b in Self.midnightBackTowers {
             let r = CGRect(x: b.0 * w, y: b.2 * h, width: b.1 * w, height: h * (1.0 - b.2))
             context.fill(Path(r), with: .color(Color.black.opacity(0.42)))
         }
 
-        let frontTowers: [(Double, Double, Double, Bool)] = [
-            (0.00, 0.12, 0.64, false), (0.10, 0.14, 0.52, true), (0.23, 0.11, 0.62, false),
-            (0.33, 0.15, 0.44, true), (0.47, 0.12, 0.56, false), (0.58, 0.16, 0.40, true),
-            (0.73, 0.13, 0.54, false), (0.85, 0.16, 0.60, true)
-        ]
-        for (idx, tower) in frontTowers.enumerated() {
+        for (idx, tower) in Self.midnightFrontTowers.enumerated() {
             let bx = tower.0 * w
             let bw = tower.1 * w
             let by = tower.2 * h
@@ -302,10 +329,9 @@ struct ThemeBackdropView: View {
                             let wx = bx + 3.0 + Double(c) * ((bw - 6.0) / Double(max(1, cols)))
                             let wy = by + 5.0 + Double(r) * 9.0
                             if wx + 2.5 < bx + bw && wy + 3.5 < h - 4 {
-                                let flicker = 0.72 + 0.28 * sin(t * 0.9 + Double(idx + r * 2))
                                 context.fill(
                                     Path(CGRect(x: wx, y: wy, width: 2.2, height: 3.0)),
-                                    with: .color((hHash == 0 ? secondary : accent).opacity(0.28 * flicker))
+                                    with: .color((hHash == 0 ? secondary : accent).opacity(0.24))
                                 )
                             }
                         }
@@ -317,21 +343,28 @@ struct ThemeBackdropView: View {
                     spire.move(to: CGPoint(x: ax, y: by))
                     spire.addLine(to: CGPoint(x: ax, y: by - 14))
                     context.stroke(spire, with: .color(accent.opacity(0.24)), lineWidth: 0.8)
-                    let pulse = 0.2 + 0.8 * max(0, sin(t * 2.4 + Double(idx)))
-                    context.fill(Path(ellipseIn: CGRect(x: ax - 1.6, y: by - 16, width: 3.2, height: 3.2)), with: .color(Color(hex: "#FF2E63").opacity(0.62 * pulse)))
                 }
             }
         }
+    }
 
+    private func drawMidnightCityDynamic(in context: inout GraphicsContext, size: CGSize, time t: Double, accent: Color) {
+        let w = size.width
+        let h = size.height
         if w > 80 {
-            drawRain(in: &context, size: size, time: t, color: accent.opacity(0.16), count: 24)
+            for (idx, tower) in Self.midnightFrontTowers.enumerated() where tower.3 {
+                let ax = (tower.0 + tower.1 * 0.5) * w
+                let by = tower.2 * h
+                let pulse = 0.2 + 0.8 * max(0, sin(t * 2.4 + Double(idx)))
+                context.fill(Path(ellipseIn: CGRect(x: ax - 1.6, y: by - 16, width: 3.2, height: 3.2)), with: .color(Color(hex: "#FF2E63").opacity(0.62 * pulse)))
+            }
+            drawRain(in: &context, size: size, time: t, color: accent.opacity(0.16), count: 22)
         }
     }
 
-    private func drawCyberpunkForeground(in context: inout GraphicsContext, size: CGSize, time t: Double, accent: Color, secondary: Color) {
+    private func drawCyberpunkStaticTowers(in context: inout GraphicsContext, size: CGSize, accent: Color, secondary: Color) {
         let w = size.width
         let h = size.height
-
         let megas: [(Double, Double, Double, Color)] = [
             (0.00, 0.18, 0.36, accent),
             (0.16, 0.14, 0.54, secondary),
@@ -346,10 +379,13 @@ struct ThemeBackdropView: View {
             let rect = CGRect(x: rx, y: ry, width: rw, height: h - ry)
             context.fill(Path(rect), with: .color(Color.black.opacity(0.72)))
             let stripX = idx % 2 == 0 ? rx + rw - 3.0 : rx + 1.5
-            let glow = 0.55 + 0.45 * sin(t * 2.1 + Double(idx))
-            context.fill(Path(CGRect(x: stripX, y: ry + 4, width: 1.8, height: min(50, (h - ry) * 0.55))), with: .color(m.3.opacity(0.32 * glow)))
+            context.fill(Path(CGRect(x: stripX, y: ry + 4, width: 1.8, height: min(50, (h - ry) * 0.55))), with: .color(m.3.opacity(0.28)))
         }
+    }
 
+    private func drawCyberpunkDynamic(in context: inout GraphicsContext, size: CGSize, time t: Double, accent: Color, secondary: Color) {
+        let w = size.width
+        let h = size.height
         if w > 80 {
             for lane in 0..<6 {
                 let leftToRight = (lane % 2 == 0)
@@ -364,7 +400,7 @@ struct ThemeBackdropView: View {
                 context.stroke(trail, with: .color((leftToRight ? accent : secondary).opacity(0.34)), lineWidth: 1.4)
                 context.fill(Path(ellipseIn: CGRect(x: xHead - 1.5, y: y - 1.5, width: 3, height: 3)), with: .color(.white.opacity(0.55)))
             }
-            drawRain(in: &context, size: size, time: t * 1.15, color: secondary.opacity(0.16), count: 22)
+            drawRain(in: &context, size: size, time: t * 1.15, color: secondary.opacity(0.16), count: 20)
         }
     }
 

@@ -6,6 +6,7 @@ struct StudyLockOverlayView: View {
     @ObservedObject var engine: GameEngine
     @ObservedObject private var history = ScoreHistoryManager.shared
     var previewThemeOverride: StackerThemeID? = nil
+    var isCoveredByModal: Bool = false
     @FocusState private var isFieldFocused: Bool
 
     private var activeTheme: StackerThemeID {
@@ -22,8 +23,8 @@ struct StudyLockOverlayView: View {
         let isPreview = previewThemeOverride != nil
 
         ZStack {
-            // Themed focus backdrop (supports rich gradients & live animated themes)
-            ThemeBackdropView(theme: theme, animate: true)
+            // Themed focus backdrop (pauses GPU/animation automatically when a modal menu covers it)
+            ThemeBackdropView(theme: theme, animate: !isCoveredByModal)
                 .ignoresSafeArea()
 
             if lockManager.sessionJustFinished && !isPreview {

@@ -95,8 +95,8 @@ struct GameView: View {
                 .buttonStyle(.plain)
                 .offset(y: GameConfig.redLineY + 12)
 
-                // Paused Badge Overlay (Toned-down calm frosted card, tap anywhere inside or Space to unpause)
-                if engine.isPaused && !engine.isDead {
+                // Paused Badge Overlay (Hidden when modal or Study Lock covers screen so shaders never stack!)
+                if engine.isPaused && !engine.isDead && !engine.showHistory && !lockManager.isLocked && !lockManager.sessionJustFinished {
                     ZStack {
                         if isClassic {
                             Color.black.opacity(0.20)
@@ -229,8 +229,8 @@ struct GameView: View {
                 }
                 .frame(width: GameConfig.gameWidth)
 
-                // "You died" Game Over Overlay (Themed, Spacebar restarts)
-                if engine.isDead {
+                // "You died" Game Over Overlay (Hidden behind open modals/Study Lock to eliminate hidden shader passes)
+                if engine.isDead && !engine.showHistory && !lockManager.isLocked && !lockManager.sessionJustFinished {
                     ZStack {
                         if !isClassic {
                             Color.black.opacity(0.38)
@@ -277,15 +277,15 @@ struct GameView: View {
                     }
                 }
 
-                // Modal Sheets (Scores / Stats / Customizations / Study Lock)
-                if engine.showHistory {
-                    ScoreHistoryView(engine: engine)
+                // Active Study Lock Full Overlay (rendered below modal sheets so Scores/Stats/Themes stay clickable and pause Lock shader)
+                if lockManager.isLocked || lockManager.sessionJustFinished {
+                    StudyLockOverlayView(engine: engine, isCoveredByModal: engine.showHistory)
                         .transition(.opacity)
                 }
 
-                // Active Study Lock Full Overlay
-                if lockManager.isLocked || lockManager.sessionJustFinished {
-                    StudyLockOverlayView(engine: engine)
+                // Modal Sheets (Scores / Stats / Customizations / Study Lock)
+                if engine.showHistory {
+                    ScoreHistoryView(engine: engine)
                         .transition(.opacity)
                 }
             }

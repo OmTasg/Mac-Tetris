@@ -4,6 +4,7 @@ import SwiftUI
 final class WindowManager: ObservableObject {
     static let shared = WindowManager()
 
+    @Published var isPanelVisible: Bool = false
     @Published var paneOpacity: Double {
         didSet {
             let clamped = max(0.3, min(1.0, paneOpacity))
