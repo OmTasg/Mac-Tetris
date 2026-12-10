@@ -340,21 +340,7 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
 
             // While showcase auto-play is active, swallow manual movement inputs so pretending to play doesn't disrupt it
             if self.engine.isShowcaseActive {
-                // Ignore gameplay hotkeys while a modal sheet (Scores, Stats, Study Lock) is open
-            if self.engine.showHistory {
-                if isDown && event.keyCode == 53 {
-                    self.hidePanel()
-                }
-                return nil
-            }
-
-            switch event.keyCode {
-            // 'N' (45): Toggle Clean-Board Break Guard mode
-            case 45:
-                if isDown && !event.isARepeat {
-                    StudyLockManager.shared.toggleBreakNudge(engine: self.engine)
-                }
-                return nil
+                switch event.keyCode {
                 case 53: // Escape: safely restore real state and hide panel
                     if isDown {
                         self.hidePanel()
