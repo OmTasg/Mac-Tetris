@@ -4,8 +4,11 @@ struct GameView: View {
     @ObservedObject var engine: GameEngine
     @ObservedObject private var windowManager = WindowManager.shared
     @ObservedObject private var lockManager = StudyLockManager.shared
+    @ObservedObject private var history = ScoreHistoryManager.shared
 
     var body: some View {
+        let style = history.equippedVisualReward
+
         VStack(spacing: 0) {
             // Main Playing Area (Canvas + Header + Ceiling Line)
             ZStack(alignment: .top) {
@@ -17,7 +20,26 @@ struct GameView: View {
                 Canvas { context, size in
                     let cell = GameConfig.cellSize
 
-                    // 1. Settled Arena Blocks (100% Solid Flat Colors, No Lines or Gaps)
+                    // Optional subtle micro-grid background guide (unlocked by Tier II & Tier VIII)
+                    if style == .grid || style == .phantom {
+                        let gridColor = Color.white.opacity(0.05)
+                        for col in 1..<GameConfig.columns {
+                            let x = Double(col) * cell
+                            var line = Path()
+                            line.move(to: CGPoint(x: x, y: 0))
+                            line.addLine(to: CGPoint(x: x, y: size.height))
+                            context.stroke(line, with: .color(gridColor), lineWidth: 0.75)
+                        }
+                        for row in 1..<GameConfig.rows {
+                            let y = Double(row) * cell
+                            var line = Path()
+                            line.move(to: CGPoint(x: 0, y: y))
+                            line.addLine(to: CGPoint(x: size.width, y: y))
+                            context.stroke(line, with: .color(gridColor), lineWidth: 0.75)
+                        }
+                    }
+
+                    // 1. Settled Arena Blocks
                     for y in 0..<GameConfig.rows {
                         for x in 0..<GameConfig.columns {
                             let val = engine.arena[y][x]
@@ -28,16 +50,12 @@ struct GameView: View {
                                     width: cell,
                                     height: cell
                                 )
-
-                                context.fill(
-                                    Path(rect),
-                                    with: .color(Color.fromIndex(val))
-                                )
+                                drawCell(in: &context, rect: rect, color: Color.fromIndex(val), style: style)
                             }
                         }
                     }
 
-                    // 2. Active Falling Tetromino (100% Solid Flat Colors, No Lines or Gaps)
+                    // 2. Active Falling Tetromino
                     if !engine.isDead && !engine.isSpawning {
                         let shape = engine.currentShape
                         for r in 0..<shape.count {
@@ -49,10 +67,7 @@ struct GameView: View {
                                         width: cell,
                                         height: cell
                                     )
-                                    context.fill(
-                                        Path(rect),
-                                        with: .color(engine.currentColor)
-                                    )
+                                    drawCell(in: &context, rect: rect, color: engine.currentColor, style: style)
                                 }
                             }
                         }
@@ -385,9 +400,95 @@ struct GameView: View {
             .background(Color(hex: "#0e0e11"))
         }
         .frame(width: GameConfig.gameWidth, height: GameConfig.totalHeight)
+        .overlay(frameAuraOverlay(style: style))
         .clipped()
         .animation(.easeInOut(duration: 0.15), value: engine.showHistory)
         .animation(.easeInOut(duration: 0.15), value: lockManager.isBreakNudgeEnabled)
+    }
+
+    private func drawCell(in context: inout GraphicsContext, rect: CGRect, color: Color, style: ArenaVisualReward) {
+        switch style {
+        case .classic, .grid:
+            context.fill(Path(rect), with: .color(color))
+
+        case .silverWire:
+            context.fill(Path(rect), with: .color(color))
+            context.stroke(
+                Path(rect.insetBy(dx: 0.75, dy: 0.75)),
+                with: .color(.white.opacity(0.30)),
+                lineWidth: 1.0
+            )
+
+        case .bevel, .apex:
+            context.fill(Path(rect), with: .color(color))
+            var topBevel = Path()
+            topBevel.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+            topBevel.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
+            topBevel.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            context.stroke(topBevel, with: .color(.white.opacity(0.32)), lineWidth: 2.0)
+
+            var bottomShade = Path()
+            bottomShade.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+            bottomShade.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            bottomShade.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            context.stroke(bottomShade, with: .color(.black.opacity(0.35)), lineWidth: 2.0)
+
+        case .rounded, .phantom, .solar:
+            let inset = rect.insetBy(dx: 0.85, dy: 0.85)
+            let path = Path(roundedRect: inset, cornerRadius: 4.5)
+            context.fill(path, with: .color(color))
+            if style == .solar {
+                context.stroke(path, with: .color(.white.opacity(0.28)), lineWidth: 0.8)
+            } else if style == .phantom {
+                context.stroke(path, with: .color(.white.opacity(0.22)), lineWidth: 0.8)
+            }
+
+        case .diamond:
+            context.fill(Path(rect), with: .color(color))
+            let gloss = CGRect(x: rect.minX + 1.5, y: rect.minY + 1.5, width: rect.width - 3, height: rect.height * 0.42)
+            context.fill(Path(gloss), with: .color(.white.opacity(0.24)))
+
+        case .obsidian:
+            let inset = rect.insetBy(dx: 0.85, dy: 0.85)
+            let path = Path(roundedRect: inset, cornerRadius: 2.5)
+            context.fill(path, with: .color(color.opacity(0.78)))
+            context.stroke(path, with: .color(color), lineWidth: 1.2)
+        }
+    }
+
+    @ViewBuilder
+    private func frameAuraOverlay(style: ArenaVisualReward) -> some View {
+        switch style {
+        case .diamond:
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color(hex: "#3877FF").opacity(0.5), lineWidth: 1.5)
+                .allowsHitTesting(false)
+        case .obsidian:
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color(hex: "#F538FF").opacity(0.55), lineWidth: 1.5)
+                .allowsHitTesting(false)
+        case .phantom:
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color(hex: "#0DFF72").opacity(0.55), lineWidth: 1.5)
+                .allowsHitTesting(false)
+        case .solar:
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color(hex: "#FF8E0D").opacity(0.6), lineWidth: 1.5)
+                .allowsHitTesting(false)
+        case .apex:
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(
+                    LinearGradient(
+                        colors: [Color(hex: "#FF0D72"), Color(hex: "#FFE138"), Color(hex: "#0DC2FF"), Color(hex: "#F538FF")],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 2.0
+                )
+                .allowsHitTesting(false)
+        default:
+            EmptyView()
+        }
     }
 
     private var capsuleDivider: some View {

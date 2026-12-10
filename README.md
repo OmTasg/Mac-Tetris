@@ -36,7 +36,7 @@ A native macOS menu bar puzzle app built in Swift & SwiftUI — floating cleanly
 - **Scoring (+20% Boosted), Persistence & Analytics**:
   - **Scoring**: `+12` per placement, `+1.2`/row soft drop, `+2.4`/row hard drop, and compounding line clears (`90` single, `225` double, `428` triple, `731` Tetris).
   - **Background Persistence**: Saves active game state (`gamestate.json`) and score/analytics history (`scores.json`) asynchronously to `~/Library/Application Support/Stacker/`, reopening cleanly paused right where you left off.
-  - **Leaderboard & Analytics Modal**: Top 50 scores (with live `LIVE` rank preview when beating your best), strictly active-gameplay time tracking, **Player Archetype** badges (*Danger Walker*, *Tetris Architect*, *Speed Demon*, *Endurance Titan*, *Tactical Stacker*, *Rising Stacker*), **Tetris Rate** meter, **Danger Zone Survival Time**, and **Piece Radar** breakdown.
+  - **Leaderboard, Analytics & Cumulative Career Tiers**: Top 50 scores (with live `LIVE` rank preview when beating your best), **All-Time Cumulative Score** (automatically backfilled from top 50 runs if missing prior history) with a **10-tier Rank & Reward System** (`Novice Stacker` → `Immortal Apex`, unlocking selectable block/frame visual styles), strictly active-gameplay time tracking, **Player Archetype** badges, **Tetris Rate** meter, **Danger Zone Survival Time**, and **Piece Radar** breakdown.
 
 ---
 

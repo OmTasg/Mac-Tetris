@@ -292,10 +292,15 @@ struct AnalyticsDashboardView: View {
     let analytics: GameAnalytics
     @ObservedObject var engine: GameEngine
     @ObservedObject private var lockManager = StudyLockManager.shared
+    @ObservedObject private var history = ScoreHistoryManager.shared
+
+    private var cumulativeScore: Int {
+        analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
+    }
 
     private var isCurrentRunBest: Bool {
         guard !engine.isDead && engine.score > 0 else { return false }
-        let topScore = ScoreHistoryManager.shared.entries.first?.score ?? 0
+        let topScore = history.entries.first?.score ?? 0
         return engine.score >= topScore
     }
 
@@ -307,8 +312,14 @@ struct AnalyticsDashboardView: View {
                     currentRunBestBanner
                 }
 
+                // 0. All-Time Cumulative Score & Rank Progression Card
+                cumulativeCareerCard
+
                 // 1. Archetype Banner
                 archetypeBanner
+
+                // 1.5 Career Reward Tiers & Visual Unlocks
+                rewardTiersSection
 
                 // 2. Time & Endurance Section
                 VStack(alignment: .leading, spacing: 6) {
@@ -372,7 +383,7 @@ struct AnalyticsDashboardView: View {
 
                         AnalyticsMetricTile(
                             title: "Total Blocks",
-                            value: "\(analytics.totalPiecesPlaced)",
+                            value: formatScore(analytics.totalPiecesPlaced),
                             subtitle: "Placed & locked",
                             icon: "square.grid.3x3.fill",
                             iconColor: .blue
@@ -380,7 +391,7 @@ struct AnalyticsDashboardView: View {
 
                         AnalyticsMetricTile(
                             title: "Avg Score / Run",
-                            value: "\(analytics.averageScore)",
+                            value: formatScore(analytics.averageScore),
                             subtitle: "Per-game points",
                             icon: "target",
                             iconColor: .mint
@@ -439,10 +450,10 @@ struct AnalyticsDashboardView: View {
 
                     // Breakdown Rows
                     VStack(spacing: 4) {
-                        clearBreakdownRow(name: "Tetris (4 lines)", count: analytics.tetrisCount, color: Color(hex: "#F538FF"), pts: "+609 ea")
-                        clearBreakdownRow(name: "Triple (3 lines)", count: analytics.triplesCount, color: Color(hex: "#3877FF"), pts: "+356 ea")
-                        clearBreakdownRow(name: "Double (2 lines)", count: analytics.doublesCount, color: Color(hex: "#0DFF72"), pts: "+188 ea")
-                        clearBreakdownRow(name: "Single (1 line)", count: analytics.singlesCount, color: Color(hex: "#FF8E0D"), pts: "+75 ea")
+                        clearBreakdownRow(name: "Tetris (4 lines)", count: analytics.tetrisCount, color: Color(hex: "#F538FF"), pts: "+731 ea")
+                        clearBreakdownRow(name: "Triple (3 lines)", count: analytics.triplesCount, color: Color(hex: "#3877FF"), pts: "+428 ea")
+                        clearBreakdownRow(name: "Double (2 lines)", count: analytics.doublesCount, color: Color(hex: "#0DFF72"), pts: "+225 ea")
+                        clearBreakdownRow(name: "Single (1 line)", count: analytics.singlesCount, color: Color(hex: "#FF8E0D"), pts: "+90 ea")
                     }
                 }
 
@@ -704,6 +715,226 @@ struct AnalyticsDashboardView: View {
                         .stroke(Color(hex: arch.color).opacity(0.3), lineWidth: 1)
                 )
         )
+    }
+
+    private var cumulativeCareerCard: some View {
+        let total = cumulativeScore
+        let curTier = CumulativeTierCatalog.currentTier(for: total)
+        let nextTier = CumulativeTierCatalog.nextTier(for: total)
+        let progress = CumulativeTierCatalog.progressToNext(for: total)
+        let accent = Color(hex: curTier.hexColor)
+        let nextColor = Color(hex: nextTier?.hexColor ?? curTier.hexColor)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(accent.opacity(0.22))
+                        .frame(width: 40, height: 40)
+                        .overlay(
+                            Circle()
+                                .stroke(accent.opacity(0.55), lineWidth: 1)
+                        )
+                    Image(systemName: curTier.icon)
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(accent)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Text("ALL-TIME SCORE")
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .foregroundColor(.gray)
+                        Spacer()
+                        Text("RANK \(curTier.numeral)")
+                            .font(.system(size: 8.5, weight: .black, design: .monospaced))
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(accent))
+                    }
+
+                    Text(formatScore(total))
+                        .font(.system(size: 19, weight: .heavy, design: .monospaced))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+
+                    Text("\(curTier.title) • \(formatScore(analytics.totalGamesPlayed)) runs")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundColor(accent)
+                }
+            }
+
+            VStack(spacing: 4) {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.1))
+                            .frame(height: 6)
+
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [accent, nextColor],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .frame(width: max(4, min(geo.size.width, geo.size.width * CGFloat(progress))), height: 6)
+                    }
+                }
+                .frame(height: 6)
+
+                HStack {
+                    if let nxt = nextTier {
+                        let remaining = max(0, nxt.minScore - total)
+                        Text("Next: \(nxt.numeral) \(nxt.title)")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundColor(.white.opacity(0.75))
+                        Spacer()
+                        Text("\(formatScore(remaining)) left")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundColor(nextColor)
+                    } else {
+                        Text("MAX TIER ACHIEVED")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(.yellow)
+                        Spacer()
+                        Text("10 / 10")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundColor(.yellow)
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(
+                    LinearGradient(
+                        colors: [accent.opacity(0.14), Color.white.opacity(0.05)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(accent.opacity(0.42), lineWidth: 1)
+                )
+        )
+    }
+
+    private var rewardTiersSection: some View {
+        let total = cumulativeScore
+        let allTiers = CumulativeTierCatalog.allTiers
+        let unlockedCount = allTiers.filter { total >= $0.minScore }.count
+        let equippedTier = CumulativeTierCatalog.tier(forReward: history.equippedVisualReward)
+
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                sectionHeader(title: "CAREER REWARDS (\(unlockedCount)/\(allTiers.count))", icon: "trophy.fill", color: .yellow)
+                Spacer()
+                Button(action: {
+                    history.showAllRewardTiers.toggle()
+                }) {
+                    HStack(spacing: 3) {
+                        Text(history.showAllRewardTiers ? "Hide" : "View All")
+                            .font(.system(size: 9, weight: .bold))
+                        Image(systemName: history.showAllRewardTiers ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 8, weight: .bold))
+                    }
+                    .foregroundColor(.yellow)
+                    .padding(.top, 4)
+                }
+                .buttonStyle(.plain)
+            }
+
+            // Quick Summary Row showing currently active style reward
+            HStack(spacing: 8) {
+                Image(systemName: "paintbrush.fill")
+                    .font(.system(size: 10))
+                    .foregroundColor(Color(hex: equippedTier.hexColor))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Style: \(equippedTier.perkTitle)")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.white)
+                    Text(history.showAllRewardTiers ? "Tap any unlocked tier below to switch" : "Tap View All to swap unlocked board styles")
+                        .font(.system(size: 8.5))
+                        .foregroundColor(.gray)
+                }
+                Spacer()
+            }
+            .padding(8)
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(Color.white.opacity(0.05))
+            )
+
+            if history.showAllRewardTiers {
+                VStack(spacing: 5) {
+                    ForEach(allTiers) { tier in
+                        let unlocked = total >= tier.minScore
+                        let equipped = history.equippedVisualReward == tier.reward
+                        let tColor = Color(hex: tier.hexColor)
+
+                        HStack(spacing: 8) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(unlocked ? tColor.opacity(0.2) : Color.white.opacity(0.05))
+                                    .frame(width: 26, height: 26)
+                                Image(systemName: unlocked ? tier.icon : "lock.fill")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(unlocked ? tColor : .gray)
+                            }
+
+                            VStack(alignment: .leading, spacing: 1) {
+                                HStack(spacing: 4) {
+                                    Text("\(tier.numeral). \(tier.title)")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundColor(unlocked ? .white : .gray)
+                                    Text(tier.minScore == 0 ? "Starter" : formatCompactScore(tier.minScore))
+                                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                        .foregroundColor(unlocked ? tColor : .gray.opacity(0.75))
+                                }
+
+                                Text("\(tier.perkTitle) — \(tier.perkDescription)")
+                                    .font(.system(size: 8.5))
+                                    .foregroundColor(.gray)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+
+                            Spacer(minLength: 4)
+
+                            if unlocked {
+                                Button(action: {
+                                    history.equipReward(tier.reward, currentCumulativeScore: total)
+                                }) {
+                                    Text(equipped ? "Active" : "Equip")
+                                        .font(.system(size: 8.5, weight: .bold))
+                                        .foregroundColor(equipped ? .black : tColor)
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 3)
+                                        .background(
+                                            Capsule().fill(equipped ? tColor : tColor.opacity(0.16))
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(7)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(equipped ? tColor.opacity(0.10) : Color.white.opacity(0.04))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .stroke(equipped ? tColor.opacity(0.45) : Color.clear, lineWidth: 0.8)
+                                )
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private func sectionHeader(title: String, icon: String, color: Color) -> some View {

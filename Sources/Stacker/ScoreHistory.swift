@@ -211,6 +211,188 @@ struct GameAnalytics: Codable {
     }
 }
 
+enum ArenaVisualReward: String, Codable, CaseIterable {
+    case classic = "classic"
+    case grid = "grid"
+    case silverWire = "silverWire"
+    case bevel = "bevel"
+    case rounded = "rounded"
+    case diamond = "diamond"
+    case obsidian = "obsidian"
+    case phantom = "phantom"
+    case solar = "solar"
+    case apex = "apex"
+}
+
+struct CumulativeRewardTier: Identifiable, Equatable {
+    let id: Int
+    let numeral: String
+    let title: String
+    let minScore: Int
+    let icon: String
+    let hexColor: String
+    let perkTitle: String
+    let perkDescription: String
+    let reward: ArenaVisualReward
+}
+
+enum CumulativeTierCatalog {
+    static let allTiers: [CumulativeRewardTier] = [
+        CumulativeRewardTier(
+            id: 1,
+            numeral: "I",
+            title: "Novice Stacker",
+            minScore: 0,
+            icon: "cube.fill",
+            hexColor: "#8E8E93",
+            perkTitle: "Classic Flat",
+            perkDescription: "Pure flat neon blocks on solid black",
+            reward: .classic
+        ),
+        CumulativeRewardTier(
+            id: 2,
+            numeral: "II",
+            title: "Bronze Builder",
+            minScore: 25_000,
+            icon: "hammer.fill",
+            hexColor: "#CD7F32",
+            perkTitle: "Micro-Grid Guides",
+            perkDescription: "Ultra-faint 10×18 cell alignment hairlines",
+            reward: .grid
+        ),
+        CumulativeRewardTier(
+            id: 3,
+            numeral: "III",
+            title: "Silver Tactician",
+            minScore: 100_000,
+            icon: "shield.fill",
+            hexColor: "#D8D8D8",
+            perkTitle: "Silver Etched Edges",
+            perkDescription: "Subtle crisp metallic inner block trim",
+            reward: .silverWire
+        ),
+        CumulativeRewardTier(
+            id: 4,
+            numeral: "IV",
+            title: "Gold Architect",
+            minScore: 350_000,
+            icon: "crown.fill",
+            hexColor: "#FFE138",
+            perkTitle: "Arcade Bevel",
+            perkDescription: "Sculpted top highlight and bottom block shade",
+            reward: .bevel
+        ),
+        CumulativeRewardTier(
+            id: 5,
+            numeral: "V",
+            title: "Platinum Virtuoso",
+            minScore: 1_000_000,
+            icon: "star.circle.fill",
+            hexColor: "#0DC2FF",
+            perkTitle: "Soft Neo-Cells",
+            perkDescription: "Rounded tetromino tiles with crisp separation",
+            reward: .rounded
+        ),
+        CumulativeRewardTier(
+            id: 6,
+            numeral: "VI",
+            title: "Diamond Grandmaster",
+            minScore: 2_500_000,
+            icon: "diamond.fill",
+            hexColor: "#3877FF",
+            perkTitle: "Diamond Gloss",
+            perkDescription: "Translucent crystal sheen & sapphire aura glow",
+            reward: .diamond
+        ),
+        CumulativeRewardTier(
+            id: 7,
+            numeral: "VII",
+            title: "Obsidian Legend",
+            minScore: 5_000_000,
+            icon: "flame.fill",
+            hexColor: "#F538FF",
+            perkTitle: "Obsidian Frame",
+            perkDescription: "Rich etched dark cells with magenta border glow",
+            reward: .obsidian
+        ),
+        CumulativeRewardTier(
+            id: 8,
+            numeral: "VIII",
+            title: "Neon Phantom",
+            minScore: 10_000_000,
+            icon: "bolt.shield.fill",
+            hexColor: "#0DFF72",
+            perkTitle: "Phantom Emerald",
+            perkDescription: "Rounded glowing cells, grid & emerald edge aura",
+            reward: .phantom
+        ),
+        CumulativeRewardTier(
+            id: 9,
+            numeral: "IX",
+            title: "Solar Titan",
+            minScore: 25_000_000,
+            icon: "sun.max.fill",
+            hexColor: "#FF8E0D",
+            perkTitle: "Solar Blaze",
+            perkDescription: "Luminous rounded tiles & warm gold frame aura",
+            reward: .solar
+        ),
+        CumulativeRewardTier(
+            id: 10,
+            numeral: "X",
+            title: "Immortal Apex",
+            minScore: 50_000_000,
+            icon: "sparkles",
+            hexColor: "#FF0D72",
+            perkTitle: "Apex Prismatic",
+            perkDescription: "Prismatic beveled blocks & iridescent border glow",
+            reward: .apex
+        )
+    ]
+
+    static func currentTier(for totalScore: Int) -> CumulativeRewardTier {
+        allTiers.last(where: { totalScore >= $0.minScore }) ?? allTiers[0]
+    }
+
+    static func nextTier(for totalScore: Int) -> CumulativeRewardTier? {
+        allTiers.first(where: { totalScore < $0.minScore })
+    }
+
+    static func progressToNext(for totalScore: Int) -> Double {
+        let cur = currentTier(for: totalScore)
+        guard let nxt = nextTier(for: totalScore) else { return 1.0 }
+        let span = max(1, nxt.minScore - cur.minScore)
+        let earned = max(0, totalScore - cur.minScore)
+        return min(1.0, max(0.0, Double(earned) / Double(span)))
+    }
+
+    static func tier(forReward reward: ArenaVisualReward) -> CumulativeRewardTier {
+        allTiers.first(where: { $0.reward == reward }) ?? allTiers[0]
+    }
+}
+
+private let scoreDecimalFormatter: NumberFormatter = {
+    let f = NumberFormatter()
+    f.numberStyle = .decimal
+    f.groupingSeparator = ","
+    return f
+}()
+
+func formatScore(_ value: Int) -> String {
+    scoreDecimalFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
+}
+
+func formatCompactScore(_ value: Int) -> String {
+    if value >= 1_000_000 {
+        let m = Double(value) / 1_000_000.0
+        return value % 1_000_000 == 0 ? "\(value / 1_000_000)M" : String(format: "%.2fM", m)
+    } else if value >= 1_000 {
+        let k = Double(value) / 1_000.0
+        return value % 1_000 == 0 ? "\(value / 1_000)K" : String(format: "%.1fK", k)
+    }
+    return "\(value)"
+}
+
 func formatTime(_ interval: TimeInterval) -> String {
     let totalSeconds = Int(interval)
     let hours = totalSeconds / 3600
@@ -247,6 +429,12 @@ final class ScoreHistoryManager: ObservableObject {
     @Published private(set) var entries: [ScoreEntry] = []
     @Published private(set) var totalPlayTime: Double = 0
     @Published private(set) var analytics: GameAnalytics = GameAnalytics()
+    @Published var equippedVisualReward: ArenaVisualReward = .classic {
+        didSet {
+            UserDefaults.standard.set(equippedVisualReward.rawValue, forKey: "stacker_equipped_visual_reward")
+        }
+    }
+    @Published var showAllRewardTiers: Bool = false
 
     init() {
         let directoryURL: URL
@@ -259,7 +447,29 @@ final class ScoreHistoryManager: ObservableObject {
 
         try? FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
         self.fileURL = directoryURL.appendingPathComponent("scores.json")
+        if let raw = UserDefaults.standard.string(forKey: "stacker_equipped_visual_reward"),
+           let stored = ArenaVisualReward(rawValue: raw) {
+            self.equippedVisualReward = stored
+        }
         load()
+        validateEquippedReward()
+    }
+
+    func equipReward(_ reward: ArenaVisualReward, currentCumulativeScore: Int) {
+        let tier = CumulativeTierCatalog.tier(forReward: reward)
+        guard currentCumulativeScore >= tier.minScore else { return }
+        if equippedVisualReward == reward {
+            equippedVisualReward = .classic
+        } else {
+            equippedVisualReward = reward
+        }
+    }
+
+    private func validateEquippedReward() {
+        let tier = CumulativeTierCatalog.tier(forReward: equippedVisualReward)
+        if analytics.totalScore < tier.minScore {
+            equippedVisualReward = .classic
+        }
     }
 
     func load() {
@@ -275,8 +485,11 @@ final class ScoreHistoryManager: ObservableObject {
         if let storage = try? JSONDecoder().decode(HistoryStorage.self, from: data) {
             entries = storage.entries.sorted { $0.score > $1.score }
             totalPlayTime = storage.totalPlayTime
+            let topEntriesSum = entries.reduce(0) { $0 + $1.score }
             if var existingAnalytics = storage.analytics {
                 existingAnalytics.totalPlayTime = max(existingAnalytics.totalPlayTime, storage.totalPlayTime)
+                existingAnalytics.totalScore = max(existingAnalytics.totalScore, topEntriesSum)
+                existingAnalytics.highestScore = max(existingAnalytics.highestScore, entries.first?.score ?? 0)
                 analytics = existingAnalytics
             } else {
                 analytics = seedAnalyticsFromHistory(entries: entries, totalPlayTime: totalPlayTime)
