@@ -213,21 +213,18 @@ struct GameAnalytics: Codable {
 
 enum ThemeAnimationKind: String {
     case none
-    case staticCity
-    case staticSpace
-    case staticOrbit
-    case cyberPulse
+    case bioluminescent
     case synthwaveGrid
-    case starwarp
+    case fallingBlocks
     case digitalCascade
-    case rainyNightCity
-    case cosmicNebula
-    case cyberAlley
-    case eventHorizon
-    case auroraWaves
-    case risingEmbers
-    case orbitalStation
-    case apexHologram
+    case deepSpace
+    case midnightCity
+    case cyberpunkCity
+    case blackHole
+    case astralGeometry
+    case tempestLightning
+    case chronoCore
+    case apexSupernova
 }
 
 struct StackerThemeSpec {
@@ -244,24 +241,24 @@ struct StackerThemeSpec {
 
 enum StackerThemeID: String, Codable, CaseIterable, Identifiable {
     case pureClassic = "pureClassic"
-    case nightSkyline = "nightSkyline"
-    case cyberpunk2099 = "cyberpunk2099"
-    case deepSpaceVoid = "deepSpaceVoid"
     case arcticFrosted = "arcticFrosted"
+    case cobaltArcade = "cobaltArcade"
     case emeraldTerminal = "emeraldTerminal"
-    case crimsonNightrun = "crimsonNightrun"
-    case orbitalHorizon = "orbitalHorizon"
-    case cyberPulse = "cyberPulse"
+    case amberForge = "amberForge"
+    case rubyVelvet = "rubyVelvet"
+    case royalAmethyst = "royalAmethyst"
+    case nordicTwilight = "nordicTwilight"
+    case bioluminescent = "bioluminescent"
     case synthwaveGrid = "synthwaveGrid"
-    case deepStarwarp = "deepStarwarp"
+    case tetrominoDreams = "tetrominoDreams"
     case digitalCascade = "digitalCascade"
-    case rainyNightCity = "rainyNightCity"
-    case cosmicNebula = "cosmicNebula"
-    case cyberAlley = "cyberAlley"
+    case spaceOdyssey = "spaceOdyssey"
+    case midnightCity = "midnightCity"
+    case cyberpunk2099 = "cyberpunk2099"
     case eventHorizon = "eventHorizon"
-    case auroraBorealis = "auroraBorealis"
-    case emberstorm = "emberstorm"
-    case orbitalStation = "orbitalStation"
+    case astralGeometry = "astralGeometry"
+    case midnightTempest = "midnightTempest"
+    case chronoCore = "chronoCore"
     case apexHologram = "apexHologram"
 
     var id: String { rawValue }
@@ -280,45 +277,9 @@ enum StackerThemeID: String, Codable, CaseIterable, Identifiable {
                 animationKind: .none,
                 tagline: "Original dark slate UI & crisp classic accents"
             )
-        case .nightSkyline:
-            return StackerThemeSpec(
-                displayName: "Night Skyline",
-                bgTopHex: "#0C152B",
-                bgBottomHex: "#060913",
-                accentHex: "#FBBF24",
-                secondaryAccentHex: "#38BDF8",
-                cardHex: "#0C1324",
-                isAnimated: false,
-                animationKind: .staticCity,
-                tagline: "Midnight city skyscraper silhouettes with warm lit windows"
-            )
-        case .cyberpunk2099:
-            return StackerThemeSpec(
-                displayName: "Cyberpunk 2099",
-                bgTopHex: "#140929",
-                bgBottomHex: "#070E1C",
-                accentHex: "#00F0FF",
-                secondaryAccentHex: "#FF2A85",
-                cardHex: "#100B22",
-                isAnimated: false,
-                animationKind: .none,
-                tagline: "High-contrast neon cyan & cyber magenta console styling"
-            )
-        case .deepSpaceVoid:
-            return StackerThemeSpec(
-                displayName: "Deep Space Void",
-                bgTopHex: "#0B0D24",
-                bgBottomHex: "#04050F",
-                accentHex: "#818CF8",
-                secondaryAccentHex: "#38BDF8",
-                cardHex: "#0A0C1E",
-                isAnimated: false,
-                animationKind: .staticSpace,
-                tagline: "Quiet cosmos backdrop with crisp static starlight"
-            )
         case .arcticFrosted:
             return StackerThemeSpec(
-                displayName: "Arctic Frosted",
+                displayName: "Arctic Frost",
                 bgTopHex: "#0F2438",
                 bgBottomHex: "#09131F",
                 accentHex: "#7DD3FC",
@@ -326,7 +287,19 @@ enum StackerThemeID: String, Codable, CaseIterable, Identifiable {
                 cardHex: "#102133",
                 isAnimated: false,
                 animationKind: .none,
-                tagline: "Glacial ice-blue menus, frosted lock screen & crisp trim"
+                tagline: "Clean glacial steel-blue panels & frost trim"
+            )
+        case .cobaltArcade:
+            return StackerThemeSpec(
+                displayName: "Cobalt Arcade",
+                bgTopHex: "#0B1D4A",
+                bgBottomHex: "#050B1F",
+                accentHex: "#0DC2FF",
+                secondaryAccentHex: "#3877FF",
+                cardHex: "#0B193D",
+                isAnimated: false,
+                animationKind: .none,
+                tagline: "Rich deep arcade sapphire chrome & electric cyan"
             )
         case .emeraldTerminal:
             return StackerThemeSpec(
@@ -340,69 +313,93 @@ enum StackerThemeID: String, Codable, CaseIterable, Identifiable {
                 animationKind: .none,
                 tagline: "Clean phosphor green hacker terminal console chrome"
             )
-        case .crimsonNightrun:
+        case .amberForge:
             return StackerThemeSpec(
-                displayName: "Crimson Nightrun",
-                bgTopHex: "#260812",
-                bgBottomHex: "#110408",
-                accentHex: "#FB7185",
-                secondaryAccentHex: "#F43F5E",
-                cardHex: "#1D070E",
+                displayName: "Amber Forge",
+                bgTopHex: "#291607",
+                bgBottomHex: "#120903",
+                accentHex: "#FFB020",
+                secondaryAccentHex: "#FF7B00",
+                cardHex: "#211307",
                 isAnimated: false,
                 animationKind: .none,
-                tagline: "Midnight velvet asphalt with sharp crimson neon trim"
+                tagline: "Warm obsidian bronze & burnished molten amber"
             )
-        case .orbitalHorizon:
+        case .rubyVelvet:
             return StackerThemeSpec(
-                displayName: "Orbital Horizon",
-                bgTopHex: "#040A18",
-                bgBottomHex: "#0A1D3A",
-                accentHex: "#60A5FA",
-                secondaryAccentHex: "#BAE6FD",
-                cardHex: "#081428",
+                displayName: "Ruby Velvet",
+                bgTopHex: "#2B0914",
+                bgBottomHex: "#120308",
+                accentHex: "#FF2E63",
+                secondaryAccentHex: "#FB7185",
+                cardHex: "#210710",
                 isAnimated: false,
-                animationKind: .staticOrbit,
-                tagline: "Atmospheric blue Earth limb horizon curve from low orbit"
+                animationKind: .none,
+                tagline: "Deep wine crimson velvet chrome & vivid rose highlights"
             )
-        case .cyberPulse:
+        case .royalAmethyst:
             return StackerThemeSpec(
-                displayName: "Cyber Grid Pulse",
-                bgTopHex: "#09152E",
-                bgBottomHex: "#070B1A",
-                accentHex: "#00F5D4",
-                secondaryAccentHex: "#3B82F6",
-                cardHex: "#0B152A",
+                displayName: "Royal Amethyst",
+                bgTopHex: "#210E3B",
+                bgBottomHex: "#0E051C",
+                accentHex: "#C084FC",
+                secondaryAccentHex: "#A855F7",
+                cardHex: "#190B2D",
+                isAnimated: false,
+                animationKind: .none,
+                tagline: "Deep ultraviolet velvet & orchid purple trim"
+            )
+        case .nordicTwilight:
+            return StackerThemeSpec(
+                displayName: "Nordic Twilight",
+                bgTopHex: "#0C1E26",
+                bgBottomHex: "#121024",
+                accentHex: "#2DD4BF",
+                secondaryAccentHex: "#FDE68A",
+                cardHex: "#0E1922",
+                isAnimated: false,
+                animationKind: .none,
+                tagline: "Calm teal dusk fading into subtle champagne midnight"
+            )
+        case .bioluminescent:
+            return StackerThemeSpec(
+                displayName: "Bioluminescent Tide",
+                bgTopHex: "#031A26",
+                bgBottomHex: "#020911",
+                accentHex: "#22D3EE",
+                secondaryAccentHex: "#34D399",
+                cardHex: "#041520",
                 isAnimated: true,
-                animationKind: .cyberPulse,
-                tagline: "Animated calm neon cyan & cobalt cyberpunk energy sweeps"
+                animationKind: .bioluminescent,
+                tagline: "Animated deep-ocean glowing jellyfish drift & plankton embers"
             )
         case .synthwaveGrid:
             return StackerThemeSpec(
-                displayName: "Synthwave Skyline",
-                bgTopHex: "#210730",
-                bgBottomHex: "#0C051C",
+                displayName: "Synthwave Horizon",
+                bgTopHex: "#230833",
+                bgBottomHex: "#0D051F",
                 accentHex: "#FF3CAC",
                 secondaryAccentHex: "#00F5D4",
                 cardHex: "#180828",
                 isAnimated: true,
                 animationKind: .synthwaveGrid,
-                tagline: "Animated scrolling retro neon horizon grid & sunset orb"
+                tagline: "Animated striped sunset over silhouettes & neon horizon grid"
             )
-        case .deepStarwarp:
+        case .tetrominoDreams:
             return StackerThemeSpec(
-                displayName: "Deep Starwarp",
-                bgTopHex: "#090A20",
-                bgBottomHex: "#04040E",
-                accentHex: "#A5B4FC",
-                secondaryAccentHex: "#38BDF8",
-                cardHex: "#0A0B1E",
+                displayName: "Tetromino Dreams",
+                bgTopHex: "#0C1226",
+                bgBottomHex: "#060812",
+                accentHex: "#60A5FA",
+                secondaryAccentHex: "#F472B6",
+                cardHex: "#0B1020",
                 isAnimated: true,
-                animationKind: .starwarp,
-                tagline: "Animated multi-depth hyperspace starfield drifting through space"
+                animationKind: .fallingBlocks,
+                tagline: "Animated translucent wireframe Tetromino pieces drifting softly"
             )
         case .digitalCascade:
             return StackerThemeSpec(
-                displayName: "Digital Cascade",
+                displayName: "Digital Matrix",
                 bgTopHex: "#041C11",
                 bgBottomHex: "#020B07",
                 accentHex: "#22C55E",
@@ -410,103 +407,103 @@ enum StackerThemeID: String, Codable, CaseIterable, Identifiable {
                 cardHex: "#061810",
                 isAnimated: true,
                 animationKind: .digitalCascade,
-                tagline: "Animated subtle emerald cyber matrix rain streams"
+                tagline: "Animated luminous emerald matrix trails & CRT pulse"
             )
-        case .rainyNightCity:
+        case .spaceOdyssey:
             return StackerThemeSpec(
-                displayName: "Neon Night City",
-                bgTopHex: "#091024",
-                bgBottomHex: "#050712",
+                displayName: "Space Odyssey",
+                bgTopHex: "#0B0A22",
+                bgBottomHex: "#03030B",
+                accentHex: "#A5B4FC",
+                secondaryAccentHex: "#38BDF8",
+                cardHex: "#09091B",
+                isAnimated: true,
+                animationKind: .deepSpace,
+                tagline: "Animated Saturn ringed planet, orbiting moon & meteor streaks"
+            )
+        case .midnightCity:
+            return StackerThemeSpec(
+                displayName: "Midnight City",
+                bgTopHex: "#0A1124",
+                bgBottomHex: "#040610",
                 accentHex: "#38BDF8",
                 secondaryAccentHex: "#FBBF24",
-                cardHex: "#0B1122",
+                cardHex: "#0A1020",
                 isAnimated: true,
-                animationKind: .rainyNightCity,
-                tagline: "Animated rainy city skyline with lit towers & soft beacons"
+                animationKind: .midnightCity,
+                tagline: "Animated layered night skyline, lit windows, beacons & rain"
             )
-        case .cosmicNebula:
+        case .cyberpunk2099:
             return StackerThemeSpec(
-                displayName: "Cosmic Nebula",
-                bgTopHex: "#160930",
-                bgBottomHex: "#060412",
-                accentHex: "#C084FC",
-                secondaryAccentHex: "#38BDF8",
-                cardHex: "#110824",
+                displayName: "Cyberpunk 2099",
+                bgTopHex: "#180624",
+                bgBottomHex: "#060C1A",
+                accentHex: "#00F0FF",
+                secondaryAccentHex: "#FF2A85",
+                cardHex: "#110820",
                 isAnimated: true,
-                animationKind: .cosmicNebula,
-                tagline: "Animated drifting stardust clouds, ringed planet & space glow"
-            )
-        case .cyberAlley:
-            return StackerThemeSpec(
-                displayName: "Cyber Alley Rain",
-                bgTopHex: "#1B0726",
-                bgBottomHex: "#070C1A",
-                accentHex: "#FF2A85",
-                secondaryAccentHex: "#00F0FF",
-                cardHex: "#140820",
-                isAnimated: true,
-                animationKind: .cyberAlley,
-                tagline: "Animated neon rain streaks & cyberpunk skyline reflections"
+                animationKind: .cyberpunkCity,
+                tagline: "Animated flying traffic trails, megatowers & neon hex HUD"
             )
         case .eventHorizon:
             return StackerThemeSpec(
-                displayName: "Event Horizon",
-                bgTopHex: "#130920",
-                bgBottomHex: "#05030A",
+                displayName: "Singularity",
+                bgTopHex: "#13091F",
+                bgBottomHex: "#040209",
                 accentHex: "#F59E0B",
                 secondaryAccentHex: "#818CF8",
-                cardHex: "#100818",
+                cardHex: "#0F0717",
                 isAnimated: true,
-                animationKind: .eventHorizon,
-                tagline: "Animated black hole accretion halo & orbiting space dust"
+                animationKind: .blackHole,
+                tagline: "Animated gravitational-lensed black hole & Doppler accretion disk"
             )
-        case .auroraBorealis:
+        case .astralGeometry:
             return StackerThemeSpec(
-                displayName: "Aurora Borealis",
-                bgTopHex: "#061D22",
-                bgBottomHex: "#080A1A",
-                accentHex: "#2DD4BF",
-                secondaryAccentHex: "#A78BFA",
-                cardHex: "#0A1820",
-                isAnimated: true,
-                animationKind: .auroraWaves,
-                tagline: "Animated flowing Northern Lights silk ribbons in night sky"
-            )
-        case .emberstorm:
-            return StackerThemeSpec(
-                displayName: "Emberstorm",
-                bgTopHex: "#200808",
-                bgBottomHex: "#0E0303",
-                accentHex: "#FF5722",
-                secondaryAccentHex: "#FFC107",
-                cardHex: "#1A0807",
-                isAnimated: true,
-                animationKind: .risingEmbers,
-                tagline: "Animated slow-rising warm volcanic sparks & ember glow"
-            )
-        case .orbitalStation:
-            return StackerThemeSpec(
-                displayName: "Orbital Chrome",
-                bgTopHex: "#131C29",
-                bgBottomHex: "#080D14",
-                accentHex: "#E2E8F0",
+                displayName: "Astral Geometry",
+                bgTopHex: "#140D2B",
+                bgBottomHex: "#070412",
+                accentHex: "#E879F9",
                 secondaryAccentHex: "#38BDF8",
-                cardHex: "#101721",
+                cardHex: "#100A21",
                 isAnimated: true,
-                animationKind: .orbitalStation,
-                tagline: "Animated chrome telemetry sweep over curved planetary orbit"
+                animationKind: .astralGeometry,
+                tagline: "Animated counter-rotating sacred laser mandala lattice"
+            )
+        case .midnightTempest:
+            return StackerThemeSpec(
+                displayName: "Midnight Tempest",
+                bgTopHex: "#0C1524",
+                bgBottomHex: "#04070E",
+                accentHex: "#BAE6FD",
+                secondaryAccentHex: "#818CF8",
+                cardHex: "#0A111D",
+                isAnimated: true,
+                animationKind: .tempestLightning,
+                tagline: "Animated storm clouds, gale rain & forked branching lightning"
+            )
+        case .chronoCore:
+            return StackerThemeSpec(
+                displayName: "Chrono Core",
+                bgTopHex: "#111A26",
+                bgBottomHex: "#060A10",
+                accentHex: "#E2E8F0",
+                secondaryAccentHex: "#0DC2FF",
+                cardHex: "#0E1520",
+                isAnimated: true,
+                animationKind: .chronoCore,
+                tagline: "Animated precision gyroscope reactor rings & radial ticks"
             )
         case .apexHologram:
             return StackerThemeSpec(
-                displayName: "Apex Hologram",
+                displayName: "Apex Supernova",
                 bgTopHex: "#190C2B",
-                bgBottomHex: "#080512",
+                bgBottomHex: "#070410",
                 accentHex: "#FFE138",
                 secondaryAccentHex: "#F538FF",
                 cardHex: "#120A1E",
                 isAnimated: true,
-                animationKind: .apexHologram,
-                tagline: "Chromatic space-aurora ribbons, starlight & prismatic rim"
+                animationKind: .apexSupernova,
+                tagline: "Living constellation web, cosmic shockwave & prismatic crown"
             )
         }
     }
@@ -525,24 +522,24 @@ struct CumulativeRewardTier: Identifiable, Equatable {
 enum CumulativeTierCatalog {
     static let allTiers: [CumulativeRewardTier] = [
         CumulativeRewardTier(id: 1, numeral: "I", title: "Novice Stacker", minScore: 0, icon: "cube.fill", hexColor: "#FFE138", themeID: .pureClassic),
-        CumulativeRewardTier(id: 2, numeral: "II", title: "Apprentice", minScore: 15_000, icon: "building.2.fill", hexColor: "#FBBF24", themeID: .nightSkyline),
-        CumulativeRewardTier(id: 3, numeral: "III", title: "Block Initiate", minScore: 50_000, icon: "bolt.fill", hexColor: "#00F0FF", themeID: .cyberpunk2099),
-        CumulativeRewardTier(id: 4, numeral: "IV", title: "Pattern Seeker", minScore: 125_000, icon: "moon.stars.fill", hexColor: "#818CF8", themeID: .deepSpaceVoid),
-        CumulativeRewardTier(id: 5, numeral: "V", title: "Tempo Builder", minScore: 250_000, icon: "hammer.fill", hexColor: "#7DD3FC", themeID: .arcticFrosted),
-        CumulativeRewardTier(id: 6, numeral: "VI", title: "Line Architect", minScore: 500_000, icon: "terminal.fill", hexColor: "#22C55E", themeID: .emeraldTerminal),
-        CumulativeRewardTier(id: 7, numeral: "VII", title: "Millionaire", minScore: 1_000_000, icon: "flame.fill", hexColor: "#FB7185", themeID: .crimsonNightrun),
-        CumulativeRewardTier(id: 8, numeral: "VIII", title: "Emerald Strategist", minScore: 1_750_000, icon: "globe.americas.fill", hexColor: "#60A5FA", themeID: .orbitalHorizon),
-        CumulativeRewardTier(id: 9, numeral: "IX", title: "Combo Virtuoso", minScore: 2_750_000, icon: "waveform.path.ecg", hexColor: "#00F5D4", themeID: .cyberPulse),
+        CumulativeRewardTier(id: 2, numeral: "II", title: "Apprentice", minScore: 15_000, icon: "hammer.fill", hexColor: "#7DD3FC", themeID: .arcticFrosted),
+        CumulativeRewardTier(id: 3, numeral: "III", title: "Block Initiate", minScore: 50_000, icon: "diamond.fill", hexColor: "#0DC2FF", themeID: .cobaltArcade),
+        CumulativeRewardTier(id: 4, numeral: "IV", title: "Pattern Seeker", minScore: 125_000, icon: "terminal.fill", hexColor: "#22C55E", themeID: .emeraldTerminal),
+        CumulativeRewardTier(id: 5, numeral: "V", title: "Tempo Builder", minScore: 250_000, icon: "flame.fill", hexColor: "#FFB020", themeID: .amberForge),
+        CumulativeRewardTier(id: 6, numeral: "VI", title: "Line Architect", minScore: 500_000, icon: "shield.fill", hexColor: "#FF2E63", themeID: .rubyVelvet),
+        CumulativeRewardTier(id: 7, numeral: "VII", title: "Millionaire", minScore: 1_000_000, icon: "star.fill", hexColor: "#C084FC", themeID: .royalAmethyst),
+        CumulativeRewardTier(id: 8, numeral: "VIII", title: "Emerald Strategist", minScore: 1_750_000, icon: "sun.max.fill", hexColor: "#2DD4BF", themeID: .nordicTwilight),
+        CumulativeRewardTier(id: 9, numeral: "IX", title: "Combo Virtuoso", minScore: 2_750_000, icon: "drop.fill", hexColor: "#22D3EE", themeID: .bioluminescent),
         CumulativeRewardTier(id: 10, numeral: "X", title: "Cobalt Master", minScore: 4_000_000, icon: "sparkles", hexColor: "#FF3CAC", themeID: .synthwaveGrid),
-        CumulativeRewardTier(id: 11, numeral: "XI", title: "Obsidian Elite", minScore: 6_000_000, icon: "star.fill", hexColor: "#A5B4FC", themeID: .deepStarwarp),
+        CumulativeRewardTier(id: 11, numeral: "XI", title: "Obsidian Elite", minScore: 6_000_000, icon: "square.grid.2x2.fill", hexColor: "#60A5FA", themeID: .tetrominoDreams),
         CumulativeRewardTier(id: 12, numeral: "XII", title: "Royal Tactician", minScore: 8_500_000, icon: "chevron.left.forwardslash.chevron.right", hexColor: "#22C55E", themeID: .digitalCascade),
-        CumulativeRewardTier(id: 13, numeral: "XIII", title: "Solar Vanguard", minScore: 12_000_000, icon: "building.2.fill", hexColor: "#38BDF8", themeID: .rainyNightCity),
-        CumulativeRewardTier(id: 14, numeral: "XIV", title: "Crimson Sentinel", minScore: 18_000_000, icon: "moon.stars.fill", hexColor: "#C084FC", themeID: .cosmicNebula),
-        CumulativeRewardTier(id: 15, numeral: "XV", title: "Grandmaster", minScore: 28_000_000, icon: "cloud.rain.fill", hexColor: "#FF2A85", themeID: .cyberAlley),
+        CumulativeRewardTier(id: 13, numeral: "XIII", title: "Solar Vanguard", minScore: 12_000_000, icon: "moon.stars.fill", hexColor: "#A5B4FC", themeID: .spaceOdyssey),
+        CumulativeRewardTier(id: 14, numeral: "XIV", title: "Crimson Sentinel", minScore: 18_000_000, icon: "building.2.fill", hexColor: "#38BDF8", themeID: .midnightCity),
+        CumulativeRewardTier(id: 15, numeral: "XV", title: "Grandmaster", minScore: 28_000_000, icon: "bolt.fill", hexColor: "#00F0FF", themeID: .cyberpunk2099),
         CumulativeRewardTier(id: 16, numeral: "XVI", title: "Celestial Savant", minScore: 45_000_000, icon: "circle.circle.fill", hexColor: "#F59E0B", themeID: .eventHorizon),
-        CumulativeRewardTier(id: 17, numeral: "XVII", title: "Phantom Mythic", minScore: 80_000_000, icon: "sparkles", hexColor: "#2DD4BF", themeID: .auroraBorealis),
-        CumulativeRewardTier(id: 18, numeral: "XVIII", title: "Nova Sovereign", minScore: 150_000_000, icon: "flame.fill", hexColor: "#FF5722", themeID: .emberstorm),
-        CumulativeRewardTier(id: 19, numeral: "XIX", title: "Omega Immortal", minScore: 350_000_000, icon: "bolt.shield.fill", hexColor: "#E2E8F0", themeID: .orbitalStation),
+        CumulativeRewardTier(id: 17, numeral: "XVII", title: "Phantom Mythic", minScore: 80_000_000, icon: "hexagon.fill", hexColor: "#E879F9", themeID: .astralGeometry),
+        CumulativeRewardTier(id: 18, numeral: "XVIII", title: "Nova Sovereign", minScore: 150_000_000, icon: "cloud.bolt.rain.fill", hexColor: "#BAE6FD", themeID: .midnightTempest),
+        CumulativeRewardTier(id: 19, numeral: "XIX", title: "Omega Immortal", minScore: 350_000_000, icon: "gearshape.2.fill", hexColor: "#E2E8F0", themeID: .chronoCore),
         CumulativeRewardTier(id: 20, numeral: "XX", title: "Billionaire Apex", minScore: 1_000_000_000, icon: "crown.fill", hexColor: "#FFE138", themeID: .apexHologram)
     ]
 
