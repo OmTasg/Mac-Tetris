@@ -5,6 +5,7 @@ import Combine
 enum ModalSheetTab: String, CaseIterable {
     case leaderboard = "Leaderboard"
     case analytics = "Analytics"
+    case customizations = "Themes"
     case focusLock = "Study Lock"
 }
 

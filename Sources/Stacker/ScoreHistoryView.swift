@@ -7,10 +7,13 @@ struct ScoreHistoryView: View {
 
     var body: some View {
         let isNudged = lockManager.activeNudgePrompt != nil
+        let cumScore = history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
+        let activeTheme = history.activeTheme(for: cumScore)
+        let themeSpec = activeTheme.spec
 
         ZStack {
             // Dimmed backdrop (disable lazy tap-out while pressured by a clean-board break nudge)
-            Color.black.opacity(0.85)
+            Color.black.opacity(0.84)
                 .ignoresSafeArea()
                 .onTapGesture {
                     if !isNudged {
@@ -20,27 +23,28 @@ struct ScoreHistoryView: View {
 
             VStack(spacing: 8) {
                 // Top Tab Switcher & Close Button
-                HStack(spacing: 3) {
-                    tabButton(title: "Scores", icon: "trophy.fill", tab: .leaderboard)
-                    tabButton(title: "Stats", icon: "chart.bar.xaxis", tab: .analytics)
-                    tabButton(title: "Lock", icon: "lock.fill", tab: .focusLock)
+                HStack(spacing: 2) {
+                    tabButton(title: "Scores", icon: "trophy.fill", tab: .leaderboard, accent: themeSpec.accentColor)
+                    tabButton(title: "Stats", icon: "chart.bar.xaxis", tab: .analytics, accent: themeSpec.accentColor)
+                    tabButton(title: "Themes", icon: "paintpalette.fill", tab: .customizations, accent: themeSpec.accentColor)
+                    tabButton(title: "Lock", icon: "lock.fill", tab: .focusLock, accent: themeSpec.accentColor)
 
-                    Spacer()
+                    Spacer(minLength: 2)
 
                     Button(action: {
                         engine.showHistory = false
                     }) {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(.gray)
-                            .font(.system(size: 17))
+                            .foregroundColor(.white.opacity(0.65))
+                            .font(.system(size: 16))
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 9)
                 .padding(.top, 10)
 
                 Divider()
-                    .background(Color.gray.opacity(0.4))
+                    .background(themeSpec.accentColor.opacity(0.28))
 
                 // Tab Content
                 switch engine.activeModalTab {
@@ -48,12 +52,14 @@ struct ScoreHistoryView: View {
                     leaderboardContent
                 case .analytics:
                     AnalyticsDashboardView(analytics: history.analytics, engine: engine)
+                case .customizations:
+                    CustomizationsTabView(engine: engine)
                 case .focusLock:
                     StudyLockSetupView(engine: engine)
                 }
 
                 Divider()
-                    .background(Color.gray.opacity(0.4))
+                    .background(themeSpec.accentColor.opacity(0.28))
 
                 // Footer
                 HStack {
@@ -77,7 +83,11 @@ struct ScoreHistoryView: View {
                         .foregroundColor(.white)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 5)
-                        .background(Color.white.opacity(0.2))
+                        .background(themeSpec.accentColor.opacity(0.20))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(themeSpec.accentColor.opacity(0.35), lineWidth: 0.7)
+                        )
                         .cornerRadius(6)
                         .buttonStyle(.plain)
                     }
@@ -85,19 +95,23 @@ struct ScoreHistoryView: View {
                 .padding(.horizontal, 14)
                 .padding(.bottom, 10)
             }
-            .frame(width: 278)
+            .frame(width: 282)
             .background(
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(Color(hex: "#151515"))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(
-                                isNudged ? Color.orange.opacity(0.65) : Color.white.opacity(0.15),
-                                lineWidth: isNudged ? 1.5 : 1
-                            )
-                    )
+                ZStack {
+                    ThemeBackdropView(theme: activeTheme, animate: true, cornerRadius: 14)
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(Color.black.opacity(activeTheme == .pureClassic ? 0.0 : 0.25))
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(
+                            isNudged ? Color.orange.opacity(0.75) : themeSpec.accentColor.opacity(activeTheme == .pureClassic ? 0.16 : 0.50),
+                            lineWidth: isNudged ? 1.5 : 1.1
+                        )
+                }
             )
-            .shadow(color: isNudged ? Color.orange.opacity(0.25) : Color.black.opacity(0.5), radius: 20)
+            .shadow(
+                color: isNudged ? Color.orange.opacity(0.28) : (activeTheme == .pureClassic ? Color.black.opacity(0.5) : themeSpec.accentColor.opacity(0.26)),
+                radius: 20
+            )
         }
     }
 
@@ -172,9 +186,10 @@ struct ScoreHistoryView: View {
                                 .frame(width: 44, alignment: .leading)
 
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(engine.score)")
+                                    Text(formatScore(engine.score))
                                         .font(.system(size: 14, weight: .bold, design: .monospaced))
                                         .foregroundColor(.yellow)
+                                        .lineLimit(1)
                                     HStack(spacing: 4) {
                                         Text("\(engine.linesCleared) lines")
                                         Text("•")
@@ -184,6 +199,7 @@ struct ScoreHistoryView: View {
                                     }
                                     .font(.system(size: 9))
                                     .foregroundColor(.yellow.opacity(0.85))
+                                    .lineLimit(1)
                                 }
 
                                 Spacer()
@@ -213,9 +229,10 @@ struct ScoreHistoryView: View {
                                     .frame(width: 26, alignment: .leading)
 
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(entry.score)")
+                                    Text(formatScore(entry.score))
                                         .font(.system(size: 14, weight: .bold, design: .monospaced))
                                         .foregroundColor(.white)
+                                        .lineLimit(1)
                                     HStack(spacing: 4) {
                                         Text("\(entry.lines) lines")
                                         Text("•")
@@ -225,6 +242,7 @@ struct ScoreHistoryView: View {
                                     }
                                     .font(.system(size: 9))
                                     .foregroundColor(.gray)
+                                    .lineLimit(1)
                                 }
 
                                 Spacer()
@@ -250,22 +268,28 @@ struct ScoreHistoryView: View {
         }
     }
 
-    private func tabButton(title: String, icon: String, tab: ModalSheetTab) -> some View {
-        Button(action: {
+    private func tabButton(title: String, icon: String, tab: ModalSheetTab, accent: Color) -> some View {
+        let selected = engine.activeModalTab == tab
+        return Button(action: {
             engine.activeModalTab = tab
         }) {
-            HStack(spacing: 3) {
+            HStack(spacing: 2.5) {
                 Image(systemName: icon)
-                    .font(.system(size: 10))
+                    .font(.system(size: 8.5, weight: .semibold))
                 Text(title)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 10, weight: .bold))
             }
-            .foregroundColor(engine.activeModalTab == tab ? .white : .gray)
-            .padding(.horizontal, 8)
+            .fixedSize(horizontal: true, vertical: false)
+            .foregroundColor(selected ? .white : .gray)
+            .padding(.horizontal, 6)
             .padding(.vertical, 4)
             .background(
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(engine.activeModalTab == tab ? Color.white.opacity(0.18) : Color.clear)
+                    .fill(selected ? accent.opacity(0.26) : Color.clear)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(selected ? accent.opacity(0.45) : Color.clear, lineWidth: 0.7)
+                    )
             )
         }
         .buttonStyle(.plain)
@@ -315,11 +339,11 @@ struct AnalyticsDashboardView: View {
                 // 0. All-Time Cumulative Score & Rank Progression Card
                 cumulativeCareerCard
 
+                // 0.5 Quick jump card to Customizations / Themes Tab
+                themesShortcutBanner
+
                 // 1. Archetype Banner
                 archetypeBanner
-
-                // 1.5 Career Reward Tiers & Visual Unlocks
-                rewardTiersSection
 
                 // 2. Time & Endurance Section
                 VStack(alignment: .leading, spacing: 6) {
@@ -467,9 +491,11 @@ struct AnalyticsDashboardView: View {
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundColor(.white)
                             Spacer()
-                            Text("\(analytics.hardDropCount) (\(String(format: "%.0f%%", analytics.hardDropPercentage)))")
+                            Text("\(formatScore(analytics.hardDropCount)) (\(String(format: "%.0f%%", analytics.hardDropPercentage)))")
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                                 .foregroundColor(Color(hex: "#0DC2FF"))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
 
                         HStack {
@@ -477,9 +503,11 @@ struct AnalyticsDashboardView: View {
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundColor(.gray)
                             Spacer()
-                            Text("\(analytics.hardDropTotalRows) rows")
+                            Text("\(formatScore(analytics.hardDropTotalRows)) rows")
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                                 .foregroundColor(.white)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     }
                     .padding(10)
@@ -509,9 +537,10 @@ struct AnalyticsDashboardView: View {
                                 Text("Most Placed: \(favType.name)-Piece")
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundColor(.white)
-                                Text("\(analytics.pieceCounts[favIdx]) times dropped")
+                                Text("\(formatScore(analytics.pieceCounts[favIdx])) times dropped")
                                     .font(.system(size: 9))
                                     .foregroundColor(.gray)
+                                    .lineLimit(1)
                             }
                             Spacer()
                         }
@@ -546,10 +575,12 @@ struct AnalyticsDashboardView: View {
                                 }
                                 .frame(height: 5)
 
-                                Text("\(count)")
+                                Text(formatScore(count))
                                     .font(.system(size: 9, weight: .medium, design: .monospaced))
                                     .foregroundColor(.gray)
-                                    .frame(width: 30, alignment: .trailing)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .frame(minWidth: 44, alignment: .trailing)
                             }
                         }
                     }
@@ -825,159 +856,45 @@ struct AnalyticsDashboardView: View {
         )
     }
 
-    private var rewardTiersSection: some View {
+    private var themesShortcutBanner: some View {
         let total = cumulativeScore
-        let allTiers = CumulativeTierCatalog.allTiers
-        let unlockedCount = allTiers.filter { total >= $0.minScore }.count
-        let activeBackdrop = history.activeBackdrop(for: total)
-        let activeFrame = history.activeFrame(for: total)
-        let activeHUD = history.activeHUDTheme(for: total)
-        let crestOn = history.isHeaderRankBadgeActive(for: total)
+        let unlockedCount = CumulativeTierCatalog.allTiers.filter { total >= $0.minScore }.count
+        let activeTheme = history.activeTheme(for: total)
+        let spec = activeTheme.spec
 
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                sectionHeader(title: "CAREER REWARDS (\(unlockedCount)/\(allTiers.count))", icon: "trophy.fill", color: .yellow)
-                Spacer()
-                if history.hasCustomCosmeticsActive {
-                    Button(action: {
-                        history.resetCosmeticsToClassic()
-                    }) {
-                        Text("Classic")
-                            .font(.system(size: 8.5, weight: .bold))
-                            .foregroundColor(.white.opacity(0.75))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.white.opacity(0.10)))
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 4)
-                    .help("Reset all cosmetics to Pure Classic")
-                }
-                Button(action: {
-                    history.showAllRewardTiers.toggle()
-                }) {
-                    HStack(spacing: 3) {
-                        Text(history.showAllRewardTiers ? "Hide" : "View All")
-                            .font(.system(size: 9, weight: .bold))
-                        Image(systemName: history.showAllRewardTiers ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 8, weight: .bold))
-                    }
-                    .foregroundColor(.yellow)
-                    .padding(.top, 4)
-                }
-                .buttonStyle(.plain)
-            }
-
-            // Quick Summary Row showing current purely cosmetic loadout
+        return Button(action: {
+            engine.activeModalTab = .customizations
+        }) {
             HStack(spacing: 8) {
-                Image(systemName: "paintbrush.fill")
-                    .font(.system(size: 10))
-                    .foregroundColor(Color(hex: CumulativeTierCatalog.currentTier(for: total).hexColor))
+                Image(systemName: "paintpalette.fill")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(spec.accentColor)
                 VStack(alignment: .leading, spacing: 1) {
-                    if history.hasCustomCosmeticsActive {
-                        Text("\(activeBackdrop.displayName) · \(activeFrame.displayName)")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(.white)
-                            .lineLimit(1)
-                        Text("HUD: \(activeHUD.displayName)\(crestOn ? " · Top Crest On" : "")")
-                            .font(.system(size: 8.5))
-                            .foregroundColor(.gray)
-                            .lineLimit(1)
-                    } else {
-                        Text("Pure Classic Look")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(.white)
-                        Text(history.showAllRewardTiers ? "Mix & match cosmetic frames, backdrops & HUD" : "Tap View All to equip cosmetic frames & backdrops")
-                            .font(.system(size: 8.5))
-                            .foregroundColor(.gray)
-                            .lineLimit(1)
-                    }
+                    Text("Themes & Customizations (\(unlockedCount)/\(CumulativeTierCatalog.allTiers.count))")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Text("Equipped: \(spec.displayName)\(spec.isAnimated ? " · Animated" : "")")
+                        .font(.system(size: 8.5))
+                        .foregroundColor(spec.accentColor.opacity(0.9))
+                        .lineLimit(1)
                 }
                 Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(.gray)
             }
             .padding(8)
             .background(
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(Color.white.opacity(0.05))
+                    .fill(Color.black.opacity(0.35))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(spec.accentColor.opacity(0.30), lineWidth: 0.8)
+                    )
             )
-
-            if history.showAllRewardTiers {
-                VStack(spacing: 5) {
-                    ForEach(allTiers) { tier in
-                        let unlocked = total >= tier.minScore
-                        let active = history.isTierRewardActive(tier, currentCumulativeScore: total)
-                        let tColor = Color(hex: tier.hexColor)
-
-                        HStack(spacing: 8) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(unlocked ? tColor.opacity(0.2) : Color.white.opacity(0.05))
-                                    .frame(width: 26, height: 26)
-                                Image(systemName: unlocked ? tier.icon : "lock.fill")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundColor(unlocked ? tColor : .gray)
-                            }
-
-                            VStack(alignment: .leading, spacing: 1) {
-                                HStack(spacing: 4) {
-                                    Text("\(tier.numeral). \(tier.title)")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundColor(unlocked ? .white : .gray)
-                                        .lineLimit(1)
-                                    Text(tier.minScore == 0 ? "Starter" : formatCompactScore(tier.minScore))
-                                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                                        .foregroundColor(unlocked ? tColor : .gray.opacity(0.75))
-                                    Text(tier.unlock.categoryLabel)
-                                        .font(.system(size: 7, weight: .bold, design: .monospaced))
-                                        .foregroundColor(unlocked ? tColor.opacity(0.85) : .gray.opacity(0.5))
-                                        .padding(.horizontal, 4)
-                                        .padding(.vertical, 1)
-                                        .background(Capsule().fill(Color.white.opacity(0.06)))
-                                }
-
-                                Text("\(tier.perkTitle) — \(tier.perkDescription)")
-                                    .font(.system(size: 8.5))
-                                    .foregroundColor(.gray)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-
-                            Spacer(minLength: 4)
-
-                            if unlocked {
-                                let buttonTitle: String = {
-                                    if tier.unlock == .classicBase {
-                                        return history.hasCustomCosmeticsActive ? "Reset" : "Active"
-                                    }
-                                    return active ? "Active" : "Equip"
-                                }()
-                                Button(action: {
-                                    history.toggleTierReward(tier, currentCumulativeScore: total)
-                                }) {
-                                    Text(buttonTitle)
-                                        .font(.system(size: 8.5, weight: .bold))
-                                        .foregroundColor(active ? .black : tColor)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 3)
-                                        .background(
-                                            Capsule().fill(active ? tColor : tColor.opacity(0.16))
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(7)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(active ? tColor.opacity(0.10) : Color.white.opacity(0.04))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .stroke(active ? tColor.opacity(0.45) : Color.clear, lineWidth: 0.8)
-                                )
-                        )
-                    }
-                }
-            }
         }
+        .buttonStyle(.plain)
     }
 
     private func sectionHeader(title: String, icon: String, color: Color) -> some View {
@@ -1004,9 +921,11 @@ struct AnalyticsDashboardView: View {
                 .font(.system(size: 8.5))
                 .foregroundColor(.gray.opacity(0.7))
             Spacer()
-            Text("\(count)")
+            Text(formatScore(count))
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                 .foregroundColor(.white)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
@@ -1054,5 +973,253 @@ struct AnalyticsMetricTile: View {
             RoundedRectangle(cornerRadius: 8)
                 .fill(Color.white.opacity(0.06))
         )
+    }
+}
+
+// MARK: - Customizations & Themes Tab View
+struct CustomizationsTabView: View {
+    @ObservedObject var engine: GameEngine
+    @ObservedObject private var history = ScoreHistoryManager.shared
+
+    private var cumulativeScore: Int {
+        history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
+    }
+
+    var body: some View {
+        let total = cumulativeScore
+        let allTiers = CumulativeTierCatalog.allTiers
+        let unlockedCount = allTiers.filter { total >= $0.minScore }.count
+        let activeTheme = history.activeTheme(for: total)
+        let activeSpec = activeTheme.spec
+        let currentTier = CumulativeTierCatalog.currentTier(for: total)
+        let crestUnlocked = total >= CumulativeTierCatalog.headerBadgeRequiredScore
+
+        ScrollView(showsIndicators: true) {
+            VStack(alignment: .leading, spacing: 10) {
+                // 1. Live Interactive Preview Card (shows animated shader live!)
+                ZStack {
+                    ThemeBackdropView(theme: activeTheme, animate: true, cornerRadius: 10)
+
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 5) {
+                                Text(activeSpec.displayName)
+                                    .font(.system(size: 13, weight: .black))
+                                    .foregroundColor(.white)
+                                    .lineLimit(1)
+
+                                if activeSpec.isAnimated {
+                                    HStack(spacing: 2) {
+                                        Image(systemName: "sparkles")
+                                            .font(.system(size: 7.5, weight: .bold))
+                                        Text("ANIMATED")
+                                            .font(.system(size: 7, weight: .black, design: .monospaced))
+                                    }
+                                    .foregroundColor(activeSpec.buttonForegroundColor)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(activeSpec.accentColor))
+                                }
+                            }
+
+                            Text(activeSpec.tagline)
+                                .font(.system(size: 9))
+                                .foregroundColor(.white.opacity(0.78))
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            HStack(spacing: 5) {
+                                Text("Rank \(currentTier.numeral)")
+                                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                    .foregroundColor(activeSpec.accentColor)
+                                Text("•")
+                                    .font(.system(size: 8))
+                                    .foregroundColor(.white.opacity(0.4))
+                                Text("\(unlockedCount)/\(allTiers.count) Themes Unlocked")
+                                    .font(.system(size: 8.5, weight: .medium))
+                                    .foregroundColor(.white.opacity(0.75))
+                            }
+                            .padding(.top, 1)
+                        }
+
+                        Spacer(minLength: 4)
+
+                        // Mini Study Lock / Focus preview widget
+                        VStack(spacing: 2) {
+                            Image(systemName: "lock.shield.fill")
+                                .font(.system(size: 10))
+                                .foregroundColor(activeSpec.accentColor)
+                            Text("25:00")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundColor(.white)
+                            Text("LOCKED")
+                                .font(.system(size: 6.5, weight: .black, design: .monospaced))
+                                .foregroundColor(activeSpec.accentColor.opacity(0.9))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 7)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(Color.black.opacity(0.50))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .stroke(activeSpec.accentColor.opacity(0.45), lineWidth: 0.8)
+                                )
+                        )
+                    }
+                    .padding(10)
+                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(activeSpec.accentColor.opacity(0.55), lineWidth: 1.0)
+                )
+
+                // 2. Top Bar Rank Crest Toggle + Quick Reset Row
+                HStack(spacing: 8) {
+                    Image(systemName: crestUnlocked ? "crown.fill" : "lock.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(crestUnlocked ? activeSpec.accentColor : .gray)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Header Rank Crest")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(crestUnlocked ? .white : .gray)
+                        Text(crestUnlocked ? "Show compact Rank \(currentTier.numeral) pill in top bar" : "Unlocks at 1M cumulative score")
+                            .font(.system(size: 8))
+                            .foregroundColor(.gray)
+                            .lineLimit(1)
+                    }
+
+                    Spacer()
+
+                    if crestUnlocked {
+                        Toggle("", isOn: Binding(
+                            get: { history.isHeaderRankBadgeActive(for: total) },
+                            set: { _ in history.toggleHeaderRankBadge(currentCumulativeScore: total) }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    }
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.black.opacity(0.32))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(Color.white.opacity(0.08), lineWidth: 0.6)
+                        )
+                )
+
+                // 3. All 20 Unlockable UI & Study Lock Themes
+                HStack {
+                    Text("MENU & STUDY LOCK THEMES")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundColor(.gray)
+                    Spacer()
+                    if history.hasCustomCosmeticsActive {
+                        Button("Reset Classic") {
+                            history.resetCosmeticsToClassic()
+                        }
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundColor(activeSpec.accentColor)
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.top, 2)
+
+                VStack(spacing: 6) {
+                    ForEach(allTiers) { tier in
+                        let unlocked = total >= tier.minScore
+                        let isEquipped = activeTheme == tier.themeID
+                        let spec = tier.themeID.spec
+                        let tAccent = spec.accentColor
+
+                        Button(action: {
+                            if unlocked {
+                                history.equipTheme(tier.themeID, currentCumulativeScore: total)
+                            }
+                        }) {
+                            HStack(spacing: 8) {
+                                // Swatch Preview
+                                ZStack {
+                                    ThemeBackdropView(theme: tier.themeID, animate: false, cornerRadius: 7)
+                                        .frame(width: 44, height: 34)
+                                    Image(systemName: unlocked ? tier.icon : "lock.fill")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundColor(unlocked ? tAccent : .white.opacity(0.5))
+                                        .shadow(color: .black.opacity(0.8), radius: 2)
+                                }
+                                .frame(width: 44, height: 34)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7)
+                                        .stroke(isEquipped ? tAccent : (unlocked ? tAccent.opacity(0.42) : Color.white.opacity(0.1)), lineWidth: isEquipped ? 1.5 : 0.8)
+                                )
+                                .opacity(unlocked ? 1.0 : 0.55)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 4) {
+                                        Text("\(tier.numeral). \(spec.displayName)")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundColor(unlocked ? .white : .gray)
+                                            .lineLimit(1)
+
+                                        if spec.isAnimated {
+                                            Image(systemName: "sparkles")
+                                                .font(.system(size: 8, weight: .bold))
+                                                .foregroundColor(unlocked ? tAccent : .gray.opacity(0.7))
+                                        }
+
+                                        Text(tier.minScore == 0 ? "Starter" : formatCompactScore(tier.minScore))
+                                            .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                            .foregroundColor(unlocked ? tAccent : .gray.opacity(0.75))
+                                            .lineLimit(1)
+                                            .fixedSize(horizontal: true, vertical: false)
+                                    }
+
+                                    Text(spec.tagline)
+                                        .font(.system(size: 8))
+                                        .foregroundColor(.gray)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
+                                }
+
+                                Spacer(minLength: 4)
+
+                                if unlocked {
+                                    Text(isEquipped ? "Active" : "Equip")
+                                        .font(.system(size: 8.5, weight: .bold))
+                                        .foregroundColor(isEquipped ? spec.buttonForegroundColor : tAccent)
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 3)
+                                        .background(
+                                            Capsule().fill(isEquipped ? tAccent : tAccent.opacity(0.16))
+                                        )
+                                } else {
+                                    Text("Locked")
+                                        .font(.system(size: 8, weight: .semibold))
+                                        .foregroundColor(.gray.opacity(0.7))
+                                }
+                            }
+                            .padding(6.5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .fill(isEquipped ? tAccent.opacity(0.14) : Color.black.opacity(0.32))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .stroke(isEquipped ? tAccent.opacity(0.65) : Color.white.opacity(0.06), lineWidth: isEquipped ? 1.0 : 0.6)
+                                    )
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!unlocked)
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+        }
+        .frame(maxHeight: 325)
     }
 }

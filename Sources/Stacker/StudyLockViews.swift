@@ -4,22 +4,31 @@ import SwiftUI
 struct StudyLockOverlayView: View {
     @ObservedObject var lockManager = StudyLockManager.shared
     @ObservedObject var engine: GameEngine
+    @ObservedObject private var history = ScoreHistoryManager.shared
     @FocusState private var isFieldFocused: Bool
 
+    private var activeTheme: StackerThemeID {
+        let cumScore = history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
+        return history.activeTheme(for: cumScore)
+    }
+
     var body: some View {
+        let theme = activeTheme
+        let spec = theme.spec
+
         ZStack {
-            // Dark focused background
-            Color(hex: "#0e0e11")
+            // Themed focus backdrop (supports rich gradients & live animated themes)
+            ThemeBackdropView(theme: theme, animate: true)
                 .ignoresSafeArea()
 
             if lockManager.sessionJustFinished {
-                sessionCompletedContent
+                sessionCompletedContent(spec: spec)
             } else {
-                activeLockContent
+                activeLockContent(spec: spec)
             }
 
             if lockManager.showEmergencyUnlock {
-                Color.black.opacity(0.85)
+                Color.black.opacity(0.84)
                     .ignoresSafeArea()
                     .onTapGesture {
                         lockManager.showEmergencyUnlock = false
@@ -27,7 +36,7 @@ struct StudyLockOverlayView: View {
                         lockManager.unlockError = false
                     }
 
-                emergencyUnlockSheet
+                emergencyUnlockSheet(theme: theme, spec: spec)
                     .transition(.opacity)
             }
         }
@@ -35,7 +44,7 @@ struct StudyLockOverlayView: View {
     }
 
     // MARK: - Active Lock Screen
-    private var activeLockContent: some View {
+    private func activeLockContent(spec: StackerThemeSpec) -> some View {
         VStack(spacing: 14) {
             Spacer().frame(height: 12)
 
@@ -43,23 +52,24 @@ struct StudyLockOverlayView: View {
             HStack(spacing: 6) {
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: 15))
-                    .foregroundColor(.yellow)
+                    .foregroundColor(spec.accentColor)
                 Text("STUDY LOCK ACTIVE")
                     .font(.system(size: 12, weight: .bold, design: .monospaced))
                     .foregroundColor(.white)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(Color.yellow.opacity(0.12))
+            .background(Color.black.opacity(0.45))
+            .background(spec.accentColor.opacity(0.14))
             .cornerRadius(12)
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.yellow.opacity(0.3), lineWidth: 1)
+                    .stroke(spec.accentColor.opacity(0.48), lineWidth: 1)
             )
 
             Text(lockManager.sessionLabel)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(.gray)
+                .foregroundColor(.white.opacity(0.72))
 
             Spacer()
 
@@ -68,28 +78,23 @@ struct StudyLockOverlayView: View {
                 Text(lockManager.formattedRemainingTime)
                     .font(.system(size: 46, weight: .bold, design: .monospaced))
                     .foregroundColor(.white)
-                    .shadow(color: .yellow.opacity(0.3), radius: 10, x: 0, y: 0)
+                    .shadow(color: spec.accentColor.opacity(0.48), radius: 14, x: 0, y: 0)
 
                 Text("Locked until \(lockManager.formattedEndTime)")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.gray.opacity(0.8))
+                    .foregroundColor(.white.opacity(0.7))
             }
 
             // Progress Bar
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.white.opacity(0.1))
+                        .fill(Color.black.opacity(0.45))
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.white.opacity(0.12), lineWidth: 0.5))
                         .frame(height: 6)
 
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(
-                            LinearGradient(
-                                colors: [.yellow, .orange],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
+                        .fill(spec.accentGradient)
                         .frame(width: max(6, geo.size.width * CGFloat(lockManager.progress)), height: 6)
                 }
             }
@@ -100,7 +105,7 @@ struct StudyLockOverlayView: View {
             HStack(spacing: 5) {
                 Image(systemName: "hourglass.bottomhalf.filled")
                     .font(.system(size: 9.5))
-                    .foregroundColor(.cyan)
+                    .foregroundColor(spec.accentColor)
                 Text("\(lockManager.totalLockedMinutes) min successfully locked")
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundColor(.white.opacity(0.95))
@@ -108,15 +113,15 @@ struct StudyLockOverlayView: View {
                 if lockManager.totalLockedMinutes >= 60 {
                     Text("(\(lockManager.formattedTotalLockedTime))")
                         .font(.system(size: 9))
-                        .foregroundColor(.gray)
+                        .foregroundColor(.white.opacity(0.65))
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 4.5)
-            .background(Color.cyan.opacity(0.12))
+            .background(Color.black.opacity(0.42))
             .clipShape(Capsule())
             .overlay(
-                Capsule().stroke(Color.cyan.opacity(0.3), lineWidth: 0.5)
+                Capsule().stroke(spec.accentColor.opacity(0.38), lineWidth: 0.7)
             )
 
             Spacer()
@@ -125,7 +130,7 @@ struct StudyLockOverlayView: View {
             VStack(alignment: .center, spacing: 6) {
                 Text(lockManager.currentQuote)
                     .font(.system(size: 11.5, weight: .medium))
-                    .foregroundColor(.white.opacity(0.9))
+                    .foregroundColor(.white.opacity(0.94))
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -133,11 +138,11 @@ struct StudyLockOverlayView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .frame(width: 260)
-            .background(Color.white.opacity(0.06))
+            .background(Color.black.opacity(0.50))
             .cornerRadius(10)
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
-                    .stroke(Color.white.opacity(0.12), lineWidth: 0.5)
+                    .stroke(spec.accentColor.opacity(0.32), lineWidth: 0.8)
             )
 
             // Accountability Track Record
@@ -179,8 +184,13 @@ struct StudyLockOverlayView: View {
                     }
                     .foregroundColor(.white)
                     .frame(width: 240, height: 34)
-                    .background(Color.white.opacity(0.15))
+                    .background(Color.black.opacity(0.42))
+                    .background(spec.accentColor.opacity(0.18))
                     .cornerRadius(8)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(spec.accentColor.opacity(0.42), lineWidth: 0.9)
+                    )
                 }
                 .buttonStyle(.plain)
 
@@ -195,7 +205,7 @@ struct StudyLockOverlayView: View {
                 }) {
                     Text(lockManager.showEmergencyUnlock ? "Hide Emergency Options" : "Emergency Unlock...")
                         .font(.system(size: 10))
-                        .foregroundColor(.gray.opacity(0.7))
+                        .foregroundColor(.white.opacity(0.65))
                         .underline()
                 }
                 .buttonStyle(.plain)
@@ -206,14 +216,14 @@ struct StudyLockOverlayView: View {
     }
 
     // MARK: - Session Completed Screen
-    private var sessionCompletedContent: some View {
+    private func sessionCompletedContent(spec: StackerThemeSpec) -> some View {
         VStack(spacing: 16) {
             Spacer()
 
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: 52))
                 .foregroundColor(.green)
-                .shadow(color: .green.opacity(0.4), radius: 12, x: 0, y: 0)
+                .shadow(color: spec.accentColor.opacity(0.45), radius: 14, x: 0, y: 0)
 
             VStack(spacing: 6) {
                 Text("STUDY SESSION COMPLETE!")
@@ -222,18 +232,24 @@ struct StudyLockOverlayView: View {
 
                 Text("Great job staying focused and productive.")
                     .font(.system(size: 12))
-                    .foregroundColor(.gray)
+                    .foregroundColor(.white.opacity(0.75))
 
                 HStack(spacing: 4) {
                     Image(systemName: "hourglass.bottomhalf.filled")
                         .font(.system(size: 10))
-                        .foregroundColor(.cyan)
+                        .foregroundColor(spec.accentColor)
                     Text("Total Locked: \(lockManager.totalLockedMinutes) min (\(lockManager.formattedTotalLockedTime))")
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundColor(.cyan)
+                        .foregroundColor(spec.accentColor)
                 }
                 .padding(.top, 4)
             }
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color.black.opacity(0.45))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(spec.accentColor.opacity(0.32), lineWidth: 0.8))
+            )
 
             Spacer()
 
@@ -247,9 +263,9 @@ struct StudyLockOverlayView: View {
                         Text("Resume Stacker")
                     }
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(.black)
+                    .foregroundColor(spec.buttonForegroundColor)
                     .frame(width: 220, height: 36)
-                    .background(Color.green)
+                    .background(spec.accentGradient)
                     .cornerRadius(8)
                 }
                 .buttonStyle(.plain)
@@ -261,7 +277,7 @@ struct StudyLockOverlayView: View {
                 }) {
                     Text("Start Another Study Block")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.white.opacity(0.8))
+                        .foregroundColor(.white.opacity(0.85))
                 }
                 .buttonStyle(.plain)
             }
@@ -271,7 +287,7 @@ struct StudyLockOverlayView: View {
     }
 
     // MARK: - Friction-based Emergency Unlock Sheet
-    private var emergencyUnlockSheet: some View {
+    private func emergencyUnlockSheet(theme: StackerThemeID, spec: StackerThemeSpec) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("⚠️ Emergency Unlock")
@@ -385,11 +401,16 @@ struct StudyLockOverlayView: View {
         }
         .padding(14)
         .frame(width: 270)
-        .background(Color(hex: "#1a1a1d"))
+        .background(
+            ZStack {
+                ThemeBackdropView(theme: theme, animate: false, cornerRadius: 12)
+                RoundedRectangle(cornerRadius: 12).fill(Color.black.opacity(0.55))
+            }
+        )
         .cornerRadius(12)
         .overlay(
             RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.white.opacity(0.15), lineWidth: 1)
+                .stroke(spec.accentColor.opacity(0.45), lineWidth: 1)
         )
         .shadow(color: Color.black.opacity(0.6), radius: 20, x: 0, y: 10)
         .onAppear {
@@ -415,11 +436,17 @@ struct StudyLockOverlayView: View {
 struct StudyLockSetupView: View {
     @ObservedObject var engine: GameEngine
     @ObservedObject var lockManager = StudyLockManager.shared
+    @ObservedObject private var history = ScoreHistoryManager.shared
 
     private let presets: [Int] = [15, 25, 45, 60, 90, 120]
 
     var body: some View {
         let isNudged = lockManager.activeNudgePrompt != nil
+        let cumScore = history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
+        let activeTheme = history.activeTheme(for: cumScore)
+        let spec = activeTheme.spec
+        let setupAccent = activeTheme == .pureClassic ? Color.yellow : spec.accentColor
+        let setupButtonFg = activeTheme == .pureClassic ? Color.black : spec.buttonForegroundColor
 
         VStack(alignment: .leading, spacing: 8) {
             // Header or Urgent Clean-Board Pressure Banner
@@ -551,11 +578,11 @@ struct StudyLockSetupView: View {
                 .frame(maxWidth: .infinity)
             }
             .padding(.vertical, 6)
-            .background(Color.white.opacity(0.05))
+            .background(Color.black.opacity(0.38))
             .cornerRadius(8)
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.white.opacity(0.1), lineWidth: 0.5)
+                    .stroke(setupAccent.opacity(0.22), lineWidth: 0.7)
             )
 
             // Presets
@@ -566,6 +593,7 @@ struct StudyLockSetupView: View {
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 5) {
                     ForEach(presets, id: \.self) { mins in
+                        let isSelected = lockManager.setupSelectedMinutes == mins
                         Button(action: {
                             lockManager.setupSelectedMinutes = mins
                         }) {
@@ -574,13 +602,17 @@ struct StudyLockSetupView: View {
                                     .font(.system(size: 11.5, weight: .bold))
                                 Text(presetSubtitle(mins))
                                     .font(.system(size: 8))
-                                    .foregroundColor(.gray.opacity(0.8))
+                                    .foregroundColor(isSelected ? setupButtonFg.opacity(0.72) : .gray.opacity(0.8))
                             }
-                            .foregroundColor(lockManager.setupSelectedMinutes == mins ? .black : .white)
+                            .foregroundColor(isSelected ? setupButtonFg : .white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 34)
-                            .background(lockManager.setupSelectedMinutes == mins ? Color.yellow : Color.white.opacity(0.08))
+                            .background(isSelected ? setupAccent : Color.black.opacity(0.32))
                             .cornerRadius(8)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(isSelected ? setupAccent : Color.white.opacity(0.08), lineWidth: 0.6)
+                            )
                         }
                         .buttonStyle(.plain)
                     }
@@ -596,14 +628,14 @@ struct StudyLockSetupView: View {
                     Spacer()
                     Text("\(lockManager.setupSelectedMinutes) min")
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundColor(.yellow)
+                        .foregroundColor(setupAccent)
                 }
 
                 Slider(value: Binding(
                     get: { Double(lockManager.setupSelectedMinutes) },
                     set: { lockManager.setupSelectedMinutes = Int($0) }
                 ), in: 5...180, step: 5)
-                .accentColor(.yellow)
+                .accentColor(setupAccent)
             }
 
             // Strict Mode Toggle
@@ -698,16 +730,16 @@ struct StudyLockSetupView: View {
                     Text(isNudged ? "Lock \(lockManager.setupSelectedMinutes)m & Close App" : "Lock Stacker for \(lockManager.setupSelectedMinutes)m")
                         .font(.system(size: 12.5, weight: .bold))
                 }
-                .foregroundColor(.black)
+                .foregroundColor(isNudged ? .black : setupButtonFg)
                 .frame(maxWidth: .infinity)
                 .frame(height: isNudged ? 38 : 35)
                 .background(
                     isNudged
                     ? AnyShapeStyle(LinearGradient(colors: [Color.yellow, Color.orange], startPoint: .leading, endPoint: .trailing))
-                    : AnyShapeStyle(Color.yellow)
+                    : AnyShapeStyle(activeTheme == .pureClassic ? AnyShapeStyle(Color.yellow) : AnyShapeStyle(spec.accentGradient))
                 )
                 .cornerRadius(8)
-                .shadow(color: isNudged ? Color.orange.opacity(0.45) : .clear, radius: 8, x: 0, y: 2)
+                .shadow(color: isNudged ? Color.orange.opacity(0.45) : (activeTheme == .pureClassic ? .clear : setupAccent.opacity(0.32)), radius: 8, x: 0, y: 2)
             }
             .buttonStyle(.plain)
             .padding(.top, 2)

@@ -211,90 +211,300 @@ struct GameAnalytics: Codable {
     }
 }
 
-enum CosmeticBackdrop: String, Codable, CaseIterable {
-    case classicBlack = "classicBlack"
-    case midnightVignette = "midnightVignette"
-    case abyssalSlate = "abyssalSlate"
-    case cobaltDepth = "cobaltDepth"
-    case deepStarfield = "deepStarfield"
-    case emberHorizon = "emberHorizon"
-    case auroraNight = "auroraNight"
-    case cosmicVoid = "cosmicVoid"
-
-    var displayName: String {
-        switch self {
-        case .classicBlack: return "Classic Black"
-        case .midnightVignette: return "Midnight Vignette"
-        case .abyssalSlate: return "Abyssal Slate"
-        case .cobaltDepth: return "Cobalt Depth"
-        case .deepStarfield: return "Deep Starfield"
-        case .emberHorizon: return "Ember Horizon"
-        case .auroraNight: return "Aurora Night"
-        case .cosmicVoid: return "Cosmic Void"
-        }
-    }
+enum ThemeAnimationKind: String {
+    case none
+    case cyberPulse
+    case synthwaveGrid
+    case starwarp
+    case digitalCascade
+    case auroraWaves
+    case risingEmbers
+    case solarCorona
+    case floatingOrbs
+    case plasmaVortex
+    case supernovaRift
+    case liquidMercury
+    case apexHologram
 }
 
-enum CosmeticFrame: String, Codable, CaseIterable {
-    case none = "none"
-    case glassHairline = "glassHairline"
-    case cyanRim = "cyanRim"
-    case emeraldGlow = "emeraldGlow"
-    case violetPrism = "violetPrism"
-    case championshipGold = "championshipGold"
-    case dualSpectrum = "dualSpectrum"
-    case apexPrismatic = "apexPrismatic"
-
-    var displayName: String {
-        switch self {
-        case .none: return "Borderless"
-        case .glassHairline: return "Glass Hairline"
-        case .cyanRim: return "Cyber Cyan"
-        case .emeraldGlow: return "Emerald Rim"
-        case .violetPrism: return "Violet Prism"
-        case .championshipGold: return "Champion Gold"
-        case .dualSpectrum: return "Spectrum Edge"
-        case .apexPrismatic: return "Apex Prismatic"
-        }
-    }
+struct StackerThemeSpec {
+    let displayName: String
+    let bgTopHex: String
+    let bgBottomHex: String
+    let accentHex: String
+    let secondaryAccentHex: String
+    let cardHex: String
+    let isAnimated: Bool
+    let animationKind: ThemeAnimationKind
+    let tagline: String
 }
 
-enum CosmeticHUDTheme: String, Codable, CaseIterable {
-    case classicWhite = "classicWhite"
-    case frostIce = "frostIce"
-    case electricAzure = "electricAzure"
-    case solarAmber = "solarAmber"
-    case crimsonRuby = "crimsonRuby"
-    case apexChromatic = "apexChromatic"
+enum StackerThemeID: String, Codable, CaseIterable, Identifiable {
+    case pureClassic = "pureClassic"
+    case arcticFrosted = "arcticFrosted"
+    case cobaltArcade = "cobaltArcade"
+    case emeraldTerminal = "emeraldTerminal"
+    case amberForge = "amberForge"
+    case rubyVelvet = "rubyVelvet"
+    case royalAmethyst = "royalAmethyst"
+    case miamiSunset = "miamiSunset"
+    case cyberPulse = "cyberPulse"
+    case synthwaveGrid = "synthwaveGrid"
+    case deepStarwarp = "deepStarwarp"
+    case digitalCascade = "digitalCascade"
+    case auroraBorealis = "auroraBorealis"
+    case emberstorm = "emberstorm"
+    case solarFlare = "solarFlare"
+    case bioluminescent = "bioluminescent"
+    case plasmaVortex = "plasmaVortex"
+    case supernovaRift = "supernovaRift"
+    case liquidMercury = "liquidMercury"
+    case apexHologram = "apexHologram"
 
-    var displayName: String {
+    var id: String { rawValue }
+
+    var spec: StackerThemeSpec {
         switch self {
-        case .classicWhite: return "Pure Classic"
-        case .frostIce: return "Frost Ice"
-        case .electricAzure: return "Electric Azure"
-        case .solarAmber: return "Solar Gold"
-        case .crimsonRuby: return "Crimson Ruby"
-        case .apexChromatic: return "Apex Chromatic"
-        }
-    }
-}
-
-enum CosmeticUnlock: Equatable {
-    case classicBase
-    case backdrop(CosmeticBackdrop)
-    case frame(CosmeticFrame)
-    case hud(CosmeticHUDTheme)
-    case headerRankBadge
-    case apexSuite
-
-    var categoryLabel: String {
-        switch self {
-        case .classicBase: return "BASE"
-        case .backdrop: return "BACKDROP"
-        case .frame: return "FRAME"
-        case .hud: return "HUD"
-        case .headerRankBadge: return "CREST"
-        case .apexSuite: return "APEX SUITE"
+        case .pureClassic:
+            return StackerThemeSpec(
+                displayName: "Pure Classic",
+                bgTopHex: "#151518",
+                bgBottomHex: "#0E0E11",
+                accentHex: "#FFE138",
+                secondaryAccentHex: "#A1A1AA",
+                cardHex: "#1E1E22",
+                isAnimated: false,
+                animationKind: .none,
+                tagline: "Original dark slate UI & crisp classic accents"
+            )
+        case .arcticFrosted:
+            return StackerThemeSpec(
+                displayName: "Arctic Frosted",
+                bgTopHex: "#0F2438",
+                bgBottomHex: "#09131F",
+                accentHex: "#7DD3FC",
+                secondaryAccentHex: "#E0F2FE",
+                cardHex: "#102133",
+                isAnimated: false,
+                animationKind: .none,
+                tagline: "Glacial ice-blue menus, frosted lock screen & crisp trim"
+            )
+        case .cobaltArcade:
+            return StackerThemeSpec(
+                displayName: "Cobalt Arcade",
+                bgTopHex: "#0B1D4A",
+                bgBottomHex: "#050B1F",
+                accentHex: "#0DC2FF",
+                secondaryAccentHex: "#3877FF",
+                cardHex: "#0B193D",
+                isAnimated: false,
+                animationKind: .none,
+                tagline: "Electric arcade sapphire menus & neon cyan highlights"
+            )
+        case .emeraldTerminal:
+            return StackerThemeSpec(
+                displayName: "Emerald Terminal",
+                bgTopHex: "#07261B",
+                bgBottomHex: "#03110C",
+                accentHex: "#0DFF72",
+                secondaryAccentHex: "#34D399",
+                cardHex: "#071E15",
+                isAnimated: false,
+                animationKind: .none,
+                tagline: "High-contrast phosphor green console styling"
+            )
+        case .amberForge:
+            return StackerThemeSpec(
+                displayName: "Amber Forge",
+                bgTopHex: "#2E1907",
+                bgBottomHex: "#140B03",
+                accentHex: "#FFB020",
+                secondaryAccentHex: "#FF6B00",
+                cardHex: "#241508",
+                isAnimated: false,
+                animationKind: .none,
+                tagline: "Warm molten amber panels & burnished bronze borders"
+            )
+        case .rubyVelvet:
+            return StackerThemeSpec(
+                displayName: "Ruby Velvet",
+                bgTopHex: "#330B18",
+                bgBottomHex: "#15040A",
+                accentHex: "#FF2E63",
+                secondaryAccentHex: "#FB7185",
+                cardHex: "#260913",
+                isAnimated: false,
+                animationKind: .none,
+                tagline: "Rich crimson velvet chrome & vivid neon ruby glow"
+            )
+        case .royalAmethyst:
+            return StackerThemeSpec(
+                displayName: "Royal Amethyst",
+                bgTopHex: "#240F42",
+                bgBottomHex: "#100621",
+                accentHex: "#C084FC",
+                secondaryAccentHex: "#A855F7",
+                cardHex: "#1C0C33",
+                isAnimated: false,
+                animationKind: .none,
+                tagline: "Ultraviolet royal menus & amethyst Study Lock"
+            )
+        case .miamiSunset:
+            return StackerThemeSpec(
+                displayName: "Miami Sunset",
+                bgTopHex: "#3B0D36",
+                bgBottomHex: "#121036",
+                accentHex: "#FF5E7E",
+                secondaryAccentHex: "#FFD166",
+                cardHex: "#250C2B",
+                isAnimated: false,
+                animationKind: .none,
+                tagline: "Twilight magenta-indigo blend with golden highlights"
+            )
+        case .cyberPulse:
+            return StackerThemeSpec(
+                displayName: "Cyber Pulse",
+                bgTopHex: "#091833",
+                bgBottomHex: "#070B1E",
+                accentHex: "#00F5D4",
+                secondaryAccentHex: "#3B82F6",
+                cardHex: "#0B162E",
+                isAnimated: true,
+                animationKind: .cyberPulse,
+                tagline: "Animated neon cyan diagonal energy sweeps"
+            )
+        case .synthwaveGrid:
+            return StackerThemeSpec(
+                displayName: "Synthwave Grid",
+                bgTopHex: "#260836",
+                bgBottomHex: "#0D0620",
+                accentHex: "#FF3CAC",
+                secondaryAccentHex: "#00F5D4",
+                cardHex: "#1A092B",
+                isAnimated: true,
+                animationKind: .synthwaveGrid,
+                tagline: "Animated scrolling 80s neon horizon grid & sunset"
+            )
+        case .deepStarwarp:
+            return StackerThemeSpec(
+                displayName: "Deep Starwarp",
+                bgTopHex: "#0B0B24",
+                bgBottomHex: "#040410",
+                accentHex: "#A5B4FC",
+                secondaryAccentHex: "#38BDF8",
+                cardHex: "#0C0D22",
+                isAnimated: true,
+                animationKind: .starwarp,
+                tagline: "Animated multi-depth hyperspace starfield drift"
+            )
+        case .digitalCascade:
+            return StackerThemeSpec(
+                displayName: "Digital Cascade",
+                bgTopHex: "#041F13",
+                bgBottomHex: "#020C07",
+                accentHex: "#22C55E",
+                secondaryAccentHex: "#86EFAC",
+                cardHex: "#061A11",
+                isAnimated: true,
+                animationKind: .digitalCascade,
+                tagline: "Animated falling luminous emerald matrix streams"
+            )
+        case .auroraBorealis:
+            return StackerThemeSpec(
+                displayName: "Aurora Borealis",
+                bgTopHex: "#062126",
+                bgBottomHex: "#090B1E",
+                accentHex: "#2DD4BF",
+                secondaryAccentHex: "#A78BFA",
+                cardHex: "#0A1B24",
+                isAnimated: true,
+                animationKind: .auroraWaves,
+                tagline: "Animated flowing Northern Lights silk ribbons"
+            )
+        case .emberstorm:
+            return StackerThemeSpec(
+                displayName: "Emberstorm",
+                bgTopHex: "#240808",
+                bgBottomHex: "#110303",
+                accentHex: "#FF5722",
+                secondaryAccentHex: "#FFC107",
+                cardHex: "#1F0908",
+                isAnimated: true,
+                animationKind: .risingEmbers,
+                tagline: "Animated rising volcanic sparks & ember radiance"
+            )
+        case .solarFlare:
+            return StackerThemeSpec(
+                displayName: "Solar Flare",
+                bgTopHex: "#291A03",
+                bgBottomHex: "#120A01",
+                accentHex: "#FDE047",
+                secondaryAccentHex: "#F97316",
+                cardHex: "#211504",
+                isAnimated: true,
+                animationKind: .solarCorona,
+                tagline: "Animated pulsing championship gold corona rings"
+            )
+        case .bioluminescent:
+            return StackerThemeSpec(
+                displayName: "Bioluminescent",
+                bgTopHex: "#031D29",
+                bgBottomHex: "#020B12",
+                accentHex: "#22D3EE",
+                secondaryAccentHex: "#34D399",
+                cardHex: "#041824",
+                isAnimated: true,
+                animationKind: .floatingOrbs,
+                tagline: "Animated drifting deep-ocean cyan light orbs"
+            )
+        case .plasmaVortex:
+            return StackerThemeSpec(
+                displayName: "Plasma Vortex",
+                bgTopHex: "#26083D",
+                bgBottomHex: "#0E031A",
+                accentHex: "#E879F9",
+                secondaryAccentHex: "#38BDF8",
+                cardHex: "#1B072B",
+                isAnimated: true,
+                animationKind: .plasmaVortex,
+                tagline: "Animated swirling ultraviolet & magenta plasma waves"
+            )
+        case .supernovaRift:
+            return StackerThemeSpec(
+                displayName: "Supernova Rift",
+                bgTopHex: "#1E0930",
+                bgBottomHex: "#070312",
+                accentHex: "#FB7185",
+                secondaryAccentHex: "#818CF8",
+                cardHex: "#150724",
+                isAnimated: true,
+                animationKind: .supernovaRift,
+                tagline: "Animated orbiting starlight dust & crimson nebula"
+            )
+        case .liquidMercury:
+            return StackerThemeSpec(
+                displayName: "Liquid Mercury",
+                bgTopHex: "#1B2430",
+                bgBottomHex: "#0B0F15",
+                accentHex: "#E2E8F0",
+                secondaryAccentHex: "#38BDF8",
+                cardHex: "#141B24",
+                isAnimated: true,
+                animationKind: .liquidMercury,
+                tagline: "Animated gliding iridescent liquid chrome metallic sheen"
+            )
+        case .apexHologram:
+            return StackerThemeSpec(
+                displayName: "Apex Hologram",
+                bgTopHex: "#1D0E30",
+                bgBottomHex: "#090614",
+                accentHex: "#FFE138",
+                secondaryAccentHex: "#F538FF",
+                cardHex: "#140B22",
+                isAnimated: true,
+                animationKind: .apexHologram,
+                tagline: "Billionaire chromatic aurora waves, starlight & prism border"
+            )
         }
     }
 }
@@ -306,233 +516,31 @@ struct CumulativeRewardTier: Identifiable, Equatable {
     let minScore: Int
     let icon: String
     let hexColor: String
-    let perkTitle: String
-    let perkDescription: String
-    let unlock: CosmeticUnlock
+    let themeID: StackerThemeID
 }
 
 enum CumulativeTierCatalog {
     static let allTiers: [CumulativeRewardTier] = [
-        CumulativeRewardTier(
-            id: 1,
-            numeral: "I",
-            title: "Novice Stacker",
-            minScore: 0,
-            icon: "cube.fill",
-            hexColor: "#8E8E93",
-            perkTitle: "Pure Classic Finish",
-            perkDescription: "Pitch-black canvas, crisp flat blocks & classic white HUD",
-            unlock: .classicBase
-        ),
-        CumulativeRewardTier(
-            id: 2,
-            numeral: "II",
-            title: "Apprentice",
-            minScore: 15_000,
-            icon: "hammer.fill",
-            hexColor: "#D8D8D8",
-            perkTitle: "Glass Hairline Frame",
-            perkDescription: "Subtle 1pt frosted white edge framing the window",
-            unlock: .frame(.glassHairline)
-        ),
-        CumulativeRewardTier(
-            id: 3,
-            numeral: "III",
-            title: "Block Initiate",
-            minScore: 50_000,
-            icon: "sparkles",
-            hexColor: "#9BA3AE",
-            perkTitle: "Midnight Vignette",
-            perkDescription: "Ultra-dark radial charcoal studio glow behind the blocks",
-            unlock: .backdrop(.midnightVignette)
-        ),
-        CumulativeRewardTier(
-            id: 4,
-            numeral: "IV",
-            title: "Pattern Seeker",
-            minScore: 125_000,
-            icon: "diamond.fill",
-            hexColor: "#BAE6FD",
-            perkTitle: "Frost Ice HUD",
-            perkDescription: "Cool ice-blue top score display & subtle control rims",
-            unlock: .hud(.frostIce)
-        ),
-        CumulativeRewardTier(
-            id: 5,
-            numeral: "V",
-            title: "Tempo Builder",
-            minScore: 250_000,
-            icon: "bolt.fill",
-            hexColor: "#0DC2FF",
-            perkTitle: "Cyber Cyan Rim",
-            perkDescription: "Crisp electric cyan hairline perimeter around the window",
-            unlock: .frame(.cyanRim)
-        ),
-        CumulativeRewardTier(
-            id: 6,
-            numeral: "VI",
-            title: "Line Architect",
-            minScore: 500_000,
-            icon: "shield.fill",
-            hexColor: "#64748B",
-            perkTitle: "Abyssal Slate",
-            perkDescription: "Deep slate-navy ambient darkness behind the playing grid",
-            unlock: .backdrop(.abyssalSlate)
-        ),
-        CumulativeRewardTier(
-            id: 7,
-            numeral: "VII",
-            title: "Millionaire",
-            minScore: 1_000_000,
-            icon: "crown.fill",
-            hexColor: "#FFE138",
-            perkTitle: "Header Rank Crest",
-            perkDescription: "Display your compact Roman Rank badge in the top bar",
-            unlock: .headerRankBadge
-        ),
-        CumulativeRewardTier(
-            id: 8,
-            numeral: "VIII",
-            title: "Emerald Strategist",
-            minScore: 1_750_000,
-            icon: "bolt.shield.fill",
-            hexColor: "#0DFF72",
-            perkTitle: "Emerald Rim",
-            perkDescription: "Clean electric emerald edge border around Stacker",
-            unlock: .frame(.emeraldGlow)
-        ),
-        CumulativeRewardTier(
-            id: 9,
-            numeral: "IX",
-            title: "Combo Virtuoso",
-            minScore: 2_750_000,
-            icon: "diamond.fill",
-            hexColor: "#38BDF8",
-            perkTitle: "Cobalt Depth",
-            perkDescription: "Deep sapphire gradient canvas beneath classic flat blocks",
-            unlock: .backdrop(.cobaltDepth)
-        ),
-        CumulativeRewardTier(
-            id: 10,
-            numeral: "X",
-            title: "Cobalt Master",
-            minScore: 4_000_000,
-            icon: "star.fill",
-            hexColor: "#60A5FA",
-            perkTitle: "Electric Azure HUD",
-            perkDescription: "Vivid azure giant score finish & sleek pill accents",
-            unlock: .hud(.electricAzure)
-        ),
-        CumulativeRewardTier(
-            id: 11,
-            numeral: "XI",
-            title: "Obsidian Elite",
-            minScore: 6_000_000,
-            icon: "sparkles",
-            hexColor: "#CBD5E1",
-            perkTitle: "Deep Starfield",
-            perkDescription: "Static faint distant stars scattered across pure void black",
-            unlock: .backdrop(.deepStarfield)
-        ),
-        CumulativeRewardTier(
-            id: 12,
-            numeral: "XII",
-            title: "Royal Tactician",
-            minScore: 8_500_000,
-            icon: "eye.fill",
-            hexColor: "#A855F7",
-            perkTitle: "Violet Prism Frame",
-            perkDescription: "Royal amethyst perimeter accent around the app frame",
-            unlock: .frame(.violetPrism)
-        ),
-        CumulativeRewardTier(
-            id: 13,
-            numeral: "XIII",
-            title: "Solar Vanguard",
-            minScore: 12_000_000,
-            icon: "sun.max.fill",
-            hexColor: "#FCD34D",
-            perkTitle: "Solar Gold HUD",
-            perkDescription: "Warm molten gold score typography & chrome highlights",
-            unlock: .hud(.solarAmber)
-        ),
-        CumulativeRewardTier(
-            id: 14,
-            numeral: "XIV",
-            title: "Crimson Sentinel",
-            minScore: 18_000_000,
-            icon: "flame.fill",
-            hexColor: "#F43F5E",
-            perkTitle: "Ember Horizon",
-            perkDescription: "Subtle dark crimson horizon glow at the base of the canvas",
-            unlock: .backdrop(.emberHorizon)
-        ),
-        CumulativeRewardTier(
-            id: 15,
-            numeral: "XV",
-            title: "Grandmaster",
-            minScore: 28_000_000,
-            icon: "crown.fill",
-            hexColor: "#FF8E0D",
-            perkTitle: "Championship Gold Frame",
-            perkDescription: "Burnished molten gold edge border framing the window",
-            unlock: .frame(.championshipGold)
-        ),
-        CumulativeRewardTier(
-            id: 16,
-            numeral: "XVI",
-            title: "Celestial Savant",
-            minScore: 45_000_000,
-            icon: "sparkles",
-            hexColor: "#2DD4BF",
-            perkTitle: "Aurora Night",
-            perkDescription: "Ultra-subtle teal and violet midnight aurora overhead",
-            unlock: .backdrop(.auroraNight)
-        ),
-        CumulativeRewardTier(
-            id: 17,
-            numeral: "XVII",
-            title: "Phantom Mythic",
-            minScore: 80_000_000,
-            icon: "flame.fill",
-            hexColor: "#FB7185",
-            perkTitle: "Crimson Ruby HUD",
-            perkDescription: "Sharp ruby red score typography & pill trim accents",
-            unlock: .hud(.crimsonRuby)
-        ),
-        CumulativeRewardTier(
-            id: 18,
-            numeral: "XVIII",
-            title: "Nova Sovereign",
-            minScore: 150_000_000,
-            icon: "sun.max.fill",
-            hexColor: "#C084FC",
-            perkTitle: "Cosmic Void",
-            perkDescription: "Deep space violet nebula dusk with pinpoint distant stars",
-            unlock: .backdrop(.cosmicVoid)
-        ),
-        CumulativeRewardTier(
-            id: 19,
-            numeral: "XIX",
-            title: "Omega Immortal",
-            minScore: 350_000_000,
-            icon: "square.stack.3d.up.fill",
-            hexColor: "#F538FF",
-            perkTitle: "Spectrum Edge Frame",
-            perkDescription: "Dual-tone cyan-to-magenta neon rim around the window",
-            unlock: .frame(.dualSpectrum)
-        ),
-        CumulativeRewardTier(
-            id: 20,
-            numeral: "XX",
-            title: "Billionaire Apex",
-            minScore: 1_000_000_000,
-            icon: "crown.fill",
-            hexColor: "#FFE138",
-            perkTitle: "Apex Prismatic Crown",
-            perkDescription: "Full chromatic score finish & rainbow prismatic outer rim",
-            unlock: .apexSuite
-        )
+        CumulativeRewardTier(id: 1, numeral: "I", title: "Novice Stacker", minScore: 0, icon: "cube.fill", hexColor: "#FFE138", themeID: .pureClassic),
+        CumulativeRewardTier(id: 2, numeral: "II", title: "Apprentice", minScore: 15_000, icon: "hammer.fill", hexColor: "#7DD3FC", themeID: .arcticFrosted),
+        CumulativeRewardTier(id: 3, numeral: "III", title: "Block Initiate", minScore: 50_000, icon: "bolt.fill", hexColor: "#0DC2FF", themeID: .cobaltArcade),
+        CumulativeRewardTier(id: 4, numeral: "IV", title: "Pattern Seeker", minScore: 125_000, icon: "terminal.fill", hexColor: "#0DFF72", themeID: .emeraldTerminal),
+        CumulativeRewardTier(id: 5, numeral: "V", title: "Tempo Builder", minScore: 250_000, icon: "flame.fill", hexColor: "#FFB020", themeID: .amberForge),
+        CumulativeRewardTier(id: 6, numeral: "VI", title: "Line Architect", minScore: 500_000, icon: "shield.fill", hexColor: "#FF2E63", themeID: .rubyVelvet),
+        CumulativeRewardTier(id: 7, numeral: "VII", title: "Millionaire", minScore: 1_000_000, icon: "crown.fill", hexColor: "#C084FC", themeID: .royalAmethyst),
+        CumulativeRewardTier(id: 8, numeral: "VIII", title: "Emerald Strategist", minScore: 1_750_000, icon: "sun.max.fill", hexColor: "#FF5E7E", themeID: .miamiSunset),
+        CumulativeRewardTier(id: 9, numeral: "IX", title: "Combo Virtuoso", minScore: 2_750_000, icon: "waveform.path.ecg", hexColor: "#00F5D4", themeID: .cyberPulse),
+        CumulativeRewardTier(id: 10, numeral: "X", title: "Cobalt Master", minScore: 4_000_000, icon: "sparkles", hexColor: "#FF3CAC", themeID: .synthwaveGrid),
+        CumulativeRewardTier(id: 11, numeral: "XI", title: "Obsidian Elite", minScore: 6_000_000, icon: "star.fill", hexColor: "#A5B4FC", themeID: .deepStarwarp),
+        CumulativeRewardTier(id: 12, numeral: "XII", title: "Royal Tactician", minScore: 8_500_000, icon: "chevron.left.forwardslash.chevron.right", hexColor: "#22C55E", themeID: .digitalCascade),
+        CumulativeRewardTier(id: 13, numeral: "XIII", title: "Solar Vanguard", minScore: 12_000_000, icon: "sparkles", hexColor: "#2DD4BF", themeID: .auroraBorealis),
+        CumulativeRewardTier(id: 14, numeral: "XIV", title: "Crimson Sentinel", minScore: 18_000_000, icon: "flame.fill", hexColor: "#FF5722", themeID: .emberstorm),
+        CumulativeRewardTier(id: 15, numeral: "XV", title: "Grandmaster", minScore: 28_000_000, icon: "sun.max.fill", hexColor: "#FDE047", themeID: .solarFlare),
+        CumulativeRewardTier(id: 16, numeral: "XVI", title: "Celestial Savant", minScore: 45_000_000, icon: "drop.fill", hexColor: "#22D3EE", themeID: .bioluminescent),
+        CumulativeRewardTier(id: 17, numeral: "XVII", title: "Phantom Mythic", minScore: 80_000_000, icon: "eye.fill", hexColor: "#E879F9", themeID: .plasmaVortex),
+        CumulativeRewardTier(id: 18, numeral: "XVIII", title: "Nova Sovereign", minScore: 150_000_000, icon: "diamond.fill", hexColor: "#FB7185", themeID: .supernovaRift),
+        CumulativeRewardTier(id: 19, numeral: "XIX", title: "Omega Immortal", minScore: 350_000_000, icon: "bolt.shield.fill", hexColor: "#E2E8F0", themeID: .liquidMercury),
+        CumulativeRewardTier(id: 20, numeral: "XX", title: "Billionaire Apex", minScore: 1_000_000_000, icon: "crown.fill", hexColor: "#FFE138", themeID: .apexHologram)
     ]
 
     static func currentTier(for totalScore: Int) -> CumulativeRewardTier {
@@ -551,27 +559,15 @@ enum CumulativeTierCatalog {
         return min(1.0, max(0.0, Double(earned) / Double(span)))
     }
 
-    static func requiredScore(for backdrop: CosmeticBackdrop) -> Int {
-        allTiers.first(where: { $0.unlock == .backdrop(backdrop) })?.minScore ?? 0
+    static func requiredScore(for themeID: StackerThemeID) -> Int {
+        allTiers.first(where: { $0.themeID == themeID })?.minScore ?? 0
     }
 
-    static func requiredScore(for frame: CosmeticFrame) -> Int {
-        if frame == .apexPrismatic {
-            return allTiers.first(where: { $0.unlock == .apexSuite })?.minScore ?? 1_000_000_000
-        }
-        return allTiers.first(where: { $0.unlock == .frame(frame) })?.minScore ?? 0
+    static func tier(forTheme themeID: StackerThemeID) -> CumulativeRewardTier {
+        allTiers.first(where: { $0.themeID == themeID }) ?? allTiers[0]
     }
 
-    static func requiredScore(for hud: CosmeticHUDTheme) -> Int {
-        if hud == .apexChromatic {
-            return allTiers.first(where: { $0.unlock == .apexSuite })?.minScore ?? 1_000_000_000
-        }
-        return allTiers.first(where: { $0.unlock == .hud(hud) })?.minScore ?? 0
-    }
-
-    static var headerBadgeRequiredScore: Int {
-        allTiers.first(where: { $0.unlock == .headerRankBadge })?.minScore ?? 1_000_000
-    }
+    static var headerBadgeRequiredScore: Int { 1_000_000 }
 }
 
 private let scoreDecimalFormatter: NumberFormatter = {
@@ -645,15 +641,10 @@ final class ScoreHistoryManager: ObservableObject {
     @Published private(set) var entries: [ScoreEntry] = []
     @Published private(set) var totalPlayTime: Double = 0
     @Published private(set) var analytics: GameAnalytics = GameAnalytics()
-    @Published var equippedBackdrop: CosmeticBackdrop = .classicBlack
-    @Published var equippedFrame: CosmeticFrame = .none
-    @Published var equippedHUDTheme: CosmeticHUDTheme = .classicWhite
+    @Published var equippedTheme: StackerThemeID = .pureClassic
     @Published var showHeaderRankBadge: Bool = false
-    @Published var showAllRewardTiers: Bool = false
 
-    private let backdropKey = "stacker_cosmetic_backdrop"
-    private let frameKey = "stacker_cosmetic_frame"
-    private let hudThemeKey = "stacker_cosmetic_hud"
+    private let themeKey = "stacker_equipped_theme"
     private let headerRankKey = "stacker_cosmetic_header_rank"
 
     init() {
@@ -667,41 +658,19 @@ final class ScoreHistoryManager: ObservableObject {
 
         try? FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
         self.fileURL = directoryURL.appendingPathComponent("scores.json")
-        if let rawBackdrop = UserDefaults.standard.string(forKey: backdropKey),
-           let parsed = CosmeticBackdrop(rawValue: rawBackdrop) {
-            self.equippedBackdrop = parsed
-        }
-        if let rawFrame = UserDefaults.standard.string(forKey: frameKey),
-           let parsed = CosmeticFrame(rawValue: rawFrame) {
-            self.equippedFrame = parsed
-        }
-        if let rawHUD = UserDefaults.standard.string(forKey: hudThemeKey),
-           let parsed = CosmeticHUDTheme(rawValue: rawHUD) {
-            self.equippedHUDTheme = parsed
+        if let rawTheme = UserDefaults.standard.string(forKey: themeKey),
+           let parsed = StackerThemeID(rawValue: rawTheme) {
+            self.equippedTheme = parsed
         }
         self.showHeaderRankBadge = UserDefaults.standard.bool(forKey: headerRankKey)
         load()
     }
 
-    func activeBackdrop(for cumulativeScore: Int) -> CosmeticBackdrop {
-        guard cumulativeScore >= CumulativeTierCatalog.requiredScore(for: equippedBackdrop) else {
-            return .classicBlack
+    func activeTheme(for cumulativeScore: Int) -> StackerThemeID {
+        guard cumulativeScore >= CumulativeTierCatalog.requiredScore(for: equippedTheme) else {
+            return .pureClassic
         }
-        return equippedBackdrop
-    }
-
-    func activeFrame(for cumulativeScore: Int) -> CosmeticFrame {
-        guard cumulativeScore >= CumulativeTierCatalog.requiredScore(for: equippedFrame) else {
-            return .none
-        }
-        return equippedFrame
-    }
-
-    func activeHUDTheme(for cumulativeScore: Int) -> CosmeticHUDTheme {
-        guard cumulativeScore >= CumulativeTierCatalog.requiredScore(for: equippedHUDTheme) else {
-            return .classicWhite
-        }
-        return equippedHUDTheme
+        return equippedTheme
     }
 
     func isHeaderRankBadgeActive(for cumulativeScore: Int) -> Bool {
@@ -709,65 +678,25 @@ final class ScoreHistoryManager: ObservableObject {
     }
 
     var hasCustomCosmeticsActive: Bool {
-        equippedBackdrop != .classicBlack
-            || equippedFrame != .none
-            || equippedHUDTheme != .classicWhite
-            || showHeaderRankBadge
+        equippedTheme != .pureClassic || showHeaderRankBadge
     }
 
-    func isTierRewardActive(_ tier: CumulativeRewardTier, currentCumulativeScore: Int) -> Bool {
-        guard currentCumulativeScore >= tier.minScore else { return false }
-        switch tier.unlock {
-        case .classicBase:
-            return !hasCustomCosmeticsActive
-        case .backdrop(let b):
-            return activeBackdrop(for: currentCumulativeScore) == b
-        case .frame(let f):
-            return activeFrame(for: currentCumulativeScore) == f
-        case .hud(let h):
-            return activeHUDTheme(for: currentCumulativeScore) == h
-        case .headerRankBadge:
-            return isHeaderRankBadgeActive(for: currentCumulativeScore)
-        case .apexSuite:
-            return activeFrame(for: currentCumulativeScore) == .apexPrismatic
-                && activeHUDTheme(for: currentCumulativeScore) == .apexChromatic
-        }
+    func equipTheme(_ theme: StackerThemeID, currentCumulativeScore: Int) {
+        guard currentCumulativeScore >= CumulativeTierCatalog.requiredScore(for: theme) else { return }
+        equippedTheme = theme
+        UserDefaults.standard.set(theme.rawValue, forKey: themeKey)
     }
 
-    func toggleTierReward(_ tier: CumulativeRewardTier, currentCumulativeScore: Int) {
-        guard currentCumulativeScore >= tier.minScore else { return }
-        switch tier.unlock {
-        case .classicBase:
-            resetCosmeticsToClassic()
-        case .backdrop(let b):
-            equippedBackdrop = (equippedBackdrop == b) ? .classicBlack : b
-            UserDefaults.standard.set(equippedBackdrop.rawValue, forKey: backdropKey)
-        case .frame(let f):
-            equippedFrame = (equippedFrame == f) ? .none : f
-            UserDefaults.standard.set(equippedFrame.rawValue, forKey: frameKey)
-        case .hud(let h):
-            equippedHUDTheme = (equippedHUDTheme == h) ? .classicWhite : h
-            UserDefaults.standard.set(equippedHUDTheme.rawValue, forKey: hudThemeKey)
-        case .headerRankBadge:
-            showHeaderRankBadge.toggle()
-            UserDefaults.standard.set(showHeaderRankBadge, forKey: headerRankKey)
-        case .apexSuite:
-            let turningOff = (equippedFrame == .apexPrismatic && equippedHUDTheme == .apexChromatic)
-            equippedFrame = turningOff ? .none : .apexPrismatic
-            equippedHUDTheme = turningOff ? .classicWhite : .apexChromatic
-            UserDefaults.standard.set(equippedFrame.rawValue, forKey: frameKey)
-            UserDefaults.standard.set(equippedHUDTheme.rawValue, forKey: hudThemeKey)
-        }
+    func toggleHeaderRankBadge(currentCumulativeScore: Int) {
+        guard currentCumulativeScore >= CumulativeTierCatalog.headerBadgeRequiredScore else { return }
+        showHeaderRankBadge.toggle()
+        UserDefaults.standard.set(showHeaderRankBadge, forKey: headerRankKey)
     }
 
     func resetCosmeticsToClassic() {
-        equippedBackdrop = .classicBlack
-        equippedFrame = .none
-        equippedHUDTheme = .classicWhite
+        equippedTheme = .pureClassic
         showHeaderRankBadge = false
-        UserDefaults.standard.set(CosmeticBackdrop.classicBlack.rawValue, forKey: backdropKey)
-        UserDefaults.standard.set(CosmeticFrame.none.rawValue, forKey: frameKey)
-        UserDefaults.standard.set(CosmeticHUDTheme.classicWhite.rawValue, forKey: hudThemeKey)
+        UserDefaults.standard.set(StackerThemeID.pureClassic.rawValue, forKey: themeKey)
         UserDefaults.standard.set(false, forKey: headerRankKey)
     }
 
