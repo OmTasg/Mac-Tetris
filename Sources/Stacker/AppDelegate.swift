@@ -137,6 +137,10 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         return true
     }
+
+    override var safeAreaInsets: NSEdgeInsets {
+        NSEdgeInsets()
+    }
 }
 
     // MARK: - Floating Panel Setup
@@ -149,6 +153,9 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
         panel.alphaValue = CGFloat(WindowManager.shared.paneOpacity)
 
         let hostingView = ClickableHostingView(rootView: GameView(engine: engine))
+        if #available(macOS 13.3, *) {
+            hostingView.safeAreaRegions = []
+        }
         hostingView.frame = rect
         panel.contentView = hostingView
 
@@ -236,6 +243,7 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
     }
 
     @objc func hidePanel() {
+        engine.previewingTheme = nil
         engine.autoPause()
         engine.stopLoop()
         panel.orderOut(nil)
@@ -323,6 +331,14 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
             if StudyLockManager.shared.isLocked {
                 if event.keyCode == 53 && isDown {
                     self.hidePanel()
+                }
+                return nil
+            }
+
+            // While previewing a theme fullscreen, Escape returns cleanly to Themes tab
+            if self.engine.previewingTheme != nil {
+                if event.keyCode == 53 && isDown {
+                    self.engine.previewingTheme = nil
                 }
                 return nil
             }

@@ -9,6 +9,13 @@ enum ModalSheetTab: String, CaseIterable {
     case focusLock = "Study Lock"
 }
 
+enum ThemePreviewSurface: String, CaseIterable {
+    case studyLock = "Study Lock"
+    case menu = "Menus"
+    case paused = "Pause"
+    case gameOver = "Game Over"
+}
+
 final class GameEngine: ObservableObject {
     @Published var arena: [[Int]]
     @Published var gridX: Int = 3
@@ -30,6 +37,8 @@ final class GameEngine: ObservableObject {
     @Published var formattedRunTime: String = "00:00"
     @Published var isDead: Bool = false
     @Published var isPaused: Bool = false
+    @Published var previewingTheme: StackerThemeID? = nil
+    @Published var previewSurface: ThemePreviewSurface = .studyLock
     @Published var activeModalTab: ModalSheetTab = .leaderboard
     @Published var showHistory: Bool = false {
         didSet {

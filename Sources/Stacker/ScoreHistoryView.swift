@@ -4,11 +4,13 @@ struct ScoreHistoryView: View {
     @ObservedObject var engine: GameEngine
     @ObservedObject private var history = ScoreHistoryManager.shared
     @ObservedObject private var lockManager = StudyLockManager.shared
+    var previewThemeOverride: StackerThemeID? = nil
 
     var body: some View {
-        let isNudged = lockManager.activeNudgePrompt != nil
+        let isPreview = previewThemeOverride != nil
+        let isNudged = !isPreview && lockManager.activeNudgePrompt != nil
         let cumScore = history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
-        let activeTheme = history.activeTheme(for: cumScore)
+        let activeTheme = previewThemeOverride ?? history.activeTheme(for: cumScore)
         let themeSpec = activeTheme.spec
 
         ZStack {
@@ -16,7 +18,7 @@ struct ScoreHistoryView: View {
             Color.black.opacity(0.84)
                 .ignoresSafeArea()
                 .onTapGesture {
-                    if !isNudged {
+                    if !isNudged && !isPreview {
                         engine.showHistory = false
                     }
                 }
@@ -32,7 +34,11 @@ struct ScoreHistoryView: View {
                     Spacer(minLength: 2)
 
                     Button(action: {
-                        engine.showHistory = false
+                        if isPreview {
+                            engine.previewingTheme = nil
+                        } else {
+                            engine.showHistory = false
+                        }
                     }) {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundColor(.white.opacity(0.65))
@@ -55,7 +61,7 @@ struct ScoreHistoryView: View {
                 case .customizations:
                     CustomizationsTabView(engine: engine)
                 case .focusLock:
-                    StudyLockSetupView(engine: engine)
+                    StudyLockSetupView(engine: engine, previewThemeOverride: previewThemeOverride)
                 }
 
                 Divider()
@@ -76,8 +82,12 @@ struct ScoreHistoryView: View {
                         Spacer()
                     } else {
                         Spacer()
-                        Button("Close") {
-                            engine.showHistory = false
+                        Button(isPreview ? "Exit Preview" : "Close") {
+                            if isPreview {
+                                engine.previewingTheme = nil
+                            } else {
+                                engine.showHistory = false
+                            }
                         }
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.white)
@@ -103,14 +113,14 @@ struct ScoreHistoryView: View {
                         .fill(Color.black.opacity(activeTheme == .pureClassic ? 0.0 : 0.25))
                     RoundedRectangle(cornerRadius: 14)
                         .stroke(
-                            isNudged ? Color.orange.opacity(0.75) : themeSpec.accentColor.opacity(activeTheme == .pureClassic ? 0.16 : 0.50),
-                            lineWidth: isNudged ? 1.5 : 1.1
+                            isNudged ? Color.orange.opacity(0.75) : themeSpec.accentColor.opacity(activeTheme == .pureClassic ? 0.16 : 0.45),
+                            lineWidth: isNudged ? 1.5 : 1.0
                         )
                 }
             )
             .shadow(
-                color: isNudged ? Color.orange.opacity(0.28) : (activeTheme == .pureClassic ? Color.black.opacity(0.5) : themeSpec.accentColor.opacity(0.26)),
-                radius: 20
+                color: isNudged ? Color.orange.opacity(0.28) : (activeTheme == .pureClassic ? Color.black.opacity(0.5) : themeSpec.accentColor.opacity(0.18)),
+                radius: 16
             )
         }
     }
@@ -1136,84 +1146,100 @@ struct CustomizationsTabView: View {
                         let spec = tier.themeID.spec
                         let tAccent = spec.accentColor
 
-                        Button(action: {
-                            if unlocked {
-                                history.equipTheme(tier.themeID, currentCumulativeScore: total)
-                            }
-                        }) {
-                            HStack(spacing: 8) {
-                                // Swatch Preview
+                        HStack(spacing: 7) {
+                            // Swatch Preview (also clickable to preview!)
+                            Button(action: {
+                                engine.previewSurface = .studyLock
+                                engine.previewingTheme = tier.themeID
+                            }) {
                                 ZStack {
                                     ThemeBackdropView(theme: tier.themeID, animate: false, cornerRadius: 7)
-                                        .frame(width: 44, height: 34)
+                                        .frame(width: 42, height: 34)
                                     Image(systemName: unlocked ? tier.icon : "lock.fill")
                                         .font(.system(size: 12, weight: .bold))
-                                        .foregroundColor(unlocked ? tAccent : .white.opacity(0.5))
+                                        .foregroundColor(unlocked ? tAccent : .white.opacity(0.65))
                                         .shadow(color: .black.opacity(0.8), radius: 2)
                                 }
-                                .frame(width: 44, height: 34)
+                                .frame(width: 42, height: 34)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 7)
-                                        .stroke(isEquipped ? tAccent : (unlocked ? tAccent.opacity(0.42) : Color.white.opacity(0.1)), lineWidth: isEquipped ? 1.5 : 0.8)
+                                        .stroke(isEquipped ? tAccent : (unlocked ? tAccent.opacity(0.42) : Color.white.opacity(0.14)), lineWidth: isEquipped ? 1.4 : 0.8)
                                 )
-                                .opacity(unlocked ? 1.0 : 0.55)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Preview \(spec.displayName) across Study Lock & menus")
 
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 4) {
-                                        Text("\(tier.numeral). \(spec.displayName)")
-                                            .font(.system(size: 10, weight: .bold))
-                                            .foregroundColor(unlocked ? .white : .gray)
-                                            .lineLimit(1)
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 4) {
+                                    Text("\(tier.numeral). \(spec.displayName)")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundColor(unlocked ? .white : .white.opacity(0.62))
+                                        .lineLimit(1)
 
-                                        if spec.isAnimated {
-                                            Image(systemName: "sparkles")
-                                                .font(.system(size: 8, weight: .bold))
-                                                .foregroundColor(unlocked ? tAccent : .gray.opacity(0.7))
-                                        }
-
-                                        Text(tier.minScore == 0 ? "Starter" : formatCompactScore(tier.minScore))
-                                            .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                                            .foregroundColor(unlocked ? tAccent : .gray.opacity(0.75))
-                                            .lineLimit(1)
-                                            .fixedSize(horizontal: true, vertical: false)
+                                    if spec.isAnimated {
+                                        Image(systemName: "sparkles")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundColor(unlocked ? tAccent : tAccent.opacity(0.6))
                                     }
 
-                                    Text(spec.tagline)
-                                        .font(.system(size: 8))
-                                        .foregroundColor(.gray)
-                                        .lineLimit(2)
-                                        .multilineTextAlignment(.leading)
+                                    Text(tier.minScore == 0 ? "Starter" : formatCompactScore(tier.minScore))
+                                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                        .foregroundColor(unlocked ? tAccent : tAccent.opacity(0.7))
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
                                 }
 
-                                Spacer(minLength: 4)
+                                Text(spec.tagline)
+                                    .font(.system(size: 8))
+                                    .foregroundColor(.gray)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+
+                            Spacer(minLength: 3)
+
+                            HStack(spacing: 4) {
+                                // Preview button available for BOTH unlocked & locked themes!
+                                Button(action: {
+                                    engine.previewSurface = .studyLock
+                                    engine.previewingTheme = tier.themeID
+                                }) {
+                                    Image(systemName: "eye.fill")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundColor(.white.opacity(0.82))
+                                        .frame(width: 22, height: 22)
+                                        .background(Circle().fill(Color.white.opacity(0.10)))
+                                        .overlay(Circle().stroke(tAccent.opacity(0.28), lineWidth: 0.6))
+                                }
+                                .buttonStyle(.plain)
+                                .help("Preview \(spec.displayName) (incl. Study Lock)")
 
                                 if unlocked {
-                                    Text(isEquipped ? "Active" : "Equip")
-                                        .font(.system(size: 8.5, weight: .bold))
-                                        .foregroundColor(isEquipped ? spec.buttonForegroundColor : tAccent)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 3)
-                                        .background(
-                                            Capsule().fill(isEquipped ? tAccent : tAccent.opacity(0.16))
-                                        )
-                                } else {
-                                    Text("Locked")
-                                        .font(.system(size: 8, weight: .semibold))
-                                        .foregroundColor(.gray.opacity(0.7))
+                                    Button(action: {
+                                        history.equipTheme(tier.themeID, currentCumulativeScore: total)
+                                    }) {
+                                        Text(isEquipped ? "Active" : "Equip")
+                                            .font(.system(size: 8.5, weight: .bold))
+                                            .foregroundColor(isEquipped ? spec.buttonForegroundColor : tAccent)
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 3.5)
+                                            .background(
+                                                Capsule().fill(isEquipped ? tAccent : tAccent.opacity(0.16))
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
-                            .padding(6.5)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .fill(isEquipped ? tAccent.opacity(0.14) : Color.black.opacity(0.32))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .stroke(isEquipped ? tAccent.opacity(0.65) : Color.white.opacity(0.06), lineWidth: isEquipped ? 1.0 : 0.6)
-                                    )
-                            )
                         }
-                        .buttonStyle(.plain)
-                        .disabled(!unlocked)
+                        .padding(6.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(isEquipped ? tAccent.opacity(0.12) : Color.black.opacity(0.32))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .stroke(isEquipped ? tAccent.opacity(0.55) : Color.white.opacity(0.06), lineWidth: isEquipped ? 1.0 : 0.6)
+                                )
+                        )
                     }
                 }
             }

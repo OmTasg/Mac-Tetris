@@ -9,18 +9,27 @@ struct GameView: View {
     var body: some View {
         let activeCumScore = history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
         let activeTheme = history.activeTheme(for: activeCumScore)
+        let effectiveTheme = engine.previewingTheme ?? activeTheme
         let themeSpec = activeTheme.spec
         let isClassic = (activeTheme == .pureClassic)
         let chromeAccent: Color? = isClassic ? nil : themeSpec.accentColor
         let showHeaderRank = !engine.isShowcaseActive && history.isHeaderRankBadgeActive(for: activeCumScore)
         let currentRankTier = CumulativeTierCatalog.currentTier(for: activeCumScore)
 
-        VStack(spacing: 0) {
-            // Main Playing Area (Pure Black Arena Canvas + Header + Overlays)
-            ZStack(alignment: .top) {
-                // Pure Solid Black Background (keeps flat neon blocks 100% pure classic)
-                Color.black
-                    .ignoresSafeArea()
+        ZStack {
+            if let previewTheme = engine.previewingTheme {
+                ThemePreviewOverlayView(
+                    engine: engine,
+                    theme: previewTheme,
+                    cumulativeScore: activeCumScore
+                )
+            } else {
+                VStack(spacing: 0) {
+                    // Main Playing Area (Pure Black Arena Canvas + Header + Overlays)
+                    ZStack(alignment: .top) {
+                        // Pure Solid Black Background (keeps flat neon blocks 100% pure classic)
+                        Color.black
+                            .ignoresSafeArea()
 
                 // Main Arena Canvas (Exactly 300 x 540 pt) — Pure Flat Neon Blocks
                 Canvas { context, _ in
@@ -86,14 +95,15 @@ struct GameView: View {
                 .buttonStyle(.plain)
                 .offset(y: GameConfig.redLineY + 12)
 
-                // Paused Badge Overlay (Themed card, tap anywhere inside or Space to unpause)
+                // Paused Badge Overlay (Toned-down calm frosted card, tap anywhere inside or Space to unpause)
                 if engine.isPaused && !engine.isDead {
                     ZStack {
                         if isClassic {
-                            Color.black.opacity(0.18)
+                            Color.black.opacity(0.20)
                         } else {
+                            Color.black.opacity(0.32)
                             ThemeBackdropView(theme: activeTheme, animate: true)
-                                .opacity(0.42)
+                                .opacity(0.24)
                         }
 
                         VStack(spacing: 8) {
@@ -101,7 +111,7 @@ struct GameView: View {
                             HStack(spacing: 8) {
                                 Image(systemName: "pause.circle.fill")
                                     .font(.system(size: 22))
-                                    .foregroundColor(chromeAccent ?? .white)
+                                    .foregroundColor((chromeAccent ?? .white).opacity(0.9))
                                 Text("PAUSED")
                                     .font(.system(size: 20, weight: .bold, design: .monospaced))
                                     .foregroundColor(.white)
@@ -109,25 +119,19 @@ struct GameView: View {
                             .padding(.horizontal, 20)
                             .padding(.vertical, 10)
                             .background(
-                                ZStack {
-                                    if isClassic {
-                                        Color.black.opacity(0.85)
-                                    } else {
-                                        ThemeBackdropView(theme: activeTheme, animate: false, cornerRadius: 10)
-                                        Color.black.opacity(0.35)
-                                    }
-                                }
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(isClassic ? Color.black.opacity(0.85) : themeSpec.bgBottomColor.opacity(0.92))
                             )
                             .cornerRadius(10)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10)
-                                    .stroke((chromeAccent ?? .white).opacity(isClassic ? 0.3 : 0.65), lineWidth: 1.1)
+                                    .stroke((chromeAccent ?? .white).opacity(isClassic ? 0.3 : 0.48), lineWidth: 1.0)
                             )
-                            .shadow(color: (chromeAccent ?? .black).opacity(isClassic ? 0.3 : 0.35), radius: 12)
+                            .shadow(color: (chromeAccent ?? .black).opacity(isClassic ? 0.25 : 0.22), radius: 8)
 
                             Text("Click anywhere, Move, or Space to Resume")
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(.white.opacity(0.88))
+                                .foregroundColor(.white.opacity(0.86))
                                 .padding(.top, 6)
                         }
                     }
@@ -230,8 +234,9 @@ struct GameView: View {
                 if engine.isDead {
                     ZStack {
                         if !isClassic {
+                            Color.black.opacity(0.38)
                             ThemeBackdropView(theme: activeTheme, animate: true)
-                                .opacity(0.66)
+                                .opacity(0.42)
                         } else {
                             Color.black.opacity(0.45)
                         }
@@ -295,7 +300,7 @@ struct GameView: View {
                     .fill(
                         lockManager.isBreakNudgeEnabled && !lockManager.isLocked
                         ? Color.orange.opacity(0.55)
-                        : (chromeAccent ?? .white).opacity(isClassic ? 0.08 : 0.32)
+                        : (chromeAccent ?? .white).opacity(isClassic ? 0.08 : 0.22)
                     )
                     .frame(height: 1)
 
@@ -460,12 +465,15 @@ struct GameView: View {
             }
             .frame(width: GameConfig.gameWidth, height: GameConfig.footerHeight)
             .background(isClassic ? Color(hex: "#0e0e11") : themeSpec.bgBottomColor)
+                } // end VStack
+            } // end else preview
         }
         .frame(width: GameConfig.gameWidth, height: GameConfig.totalHeight)
-        .overlay(ThemeWindowRim(theme: activeTheme))
+        .overlay(ThemeWindowRim(theme: effectiveTheme))
         .clipped()
         .animation(.easeInOut(duration: 0.15), value: engine.showHistory)
         .animation(.easeInOut(duration: 0.15), value: lockManager.isBreakNudgeEnabled)
+        .animation(.easeInOut(duration: 0.15), value: engine.previewingTheme)
     }
 
     private var capsuleDivider: some View {
@@ -490,5 +498,235 @@ struct GameView: View {
         }
         .buttonStyle(.plain)
         .help(helpText)
+    }
+}
+
+// MARK: - Interactive Multi-Surface Theme Preview
+struct ThemePreviewOverlayView: View {
+    @ObservedObject var engine: GameEngine
+    @ObservedObject private var history = ScoreHistoryManager.shared
+    let theme: StackerThemeID
+    let cumulativeScore: Int
+
+    private var spec: StackerThemeSpec { theme.spec }
+    private var requiredScore: Int { CumulativeTierCatalog.requiredScore(for: theme) }
+    private var isUnlocked: Bool { cumulativeScore >= requiredScore }
+    private var isEquipped: Bool { history.activeTheme(for: cumulativeScore) == theme }
+
+    var body: some View {
+        let previewHeight = GameConfig.totalHeight - 54.0
+
+        VStack(spacing: 0) {
+            // 1. Live Surface Viewport
+            ZStack {
+                switch engine.previewSurface {
+                case .studyLock:
+                    StudyLockOverlayView(engine: engine, previewThemeOverride: theme)
+                case .menu:
+                    ScoreHistoryView(engine: engine, previewThemeOverride: theme)
+                case .paused:
+                    pausedAndGameOverSample(isGameOver: false)
+                case .gameOver:
+                    pausedAndGameOverSample(isGameOver: true)
+                }
+            }
+            .frame(width: GameConfig.gameWidth, height: previewHeight)
+            .clipped()
+
+            // 2. Preview Control Dock (Pinned cleanly at bottom 54pt)
+            VStack(spacing: 6) {
+                Rectangle()
+                    .fill(spec.accentColor.opacity(0.32))
+                    .frame(height: 1)
+
+                HStack(spacing: 6) {
+                    Image(systemName: "eye.fill")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundColor(spec.accentColor)
+
+                    Text(spec.displayName)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+
+                    Text(isUnlocked ? "Unlocked" : "\(formatCompactScore(requiredScore))")
+                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(isUnlocked ? .green : spec.accentColor)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill((isUnlocked ? Color.green : spec.accentColor).opacity(0.14)))
+
+                    Spacer(minLength: 2)
+
+                    if isUnlocked && !isEquipped {
+                        Button("Equip") {
+                            history.equipTheme(theme, currentCumulativeScore: cumulativeScore)
+                            engine.previewingTheme = nil
+                        }
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(spec.buttonForegroundColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(spec.accentColor))
+                        .buttonStyle(.plain)
+                    }
+
+                    Button("Back") {
+                        engine.previewingTheme = nil
+                    }
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundColor(.white.opacity(0.9))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Color.white.opacity(0.16)))
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 10)
+
+                // Segmented Surface Switcher (Study Lock / Menus / Pause / Game Over)
+                HStack(spacing: 4) {
+                    ForEach(ThemePreviewSurface.allCases, id: \.self) { surface in
+                        let selected = (engine.previewSurface == surface)
+                        Button(action: {
+                            engine.previewSurface = surface
+                        }) {
+                            Text(surface.rawValue)
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(selected ? spec.buttonForegroundColor : .white.opacity(0.72))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 20)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .fill(selected ? spec.accentColor : Color.white.opacity(0.08))
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 5)
+            }
+            .frame(width: GameConfig.gameWidth, height: 54)
+            .background(spec.bgBottomColor)
+        }
+        .frame(width: GameConfig.gameWidth, height: GameConfig.totalHeight)
+    }
+
+    private func pausedAndGameOverSample(isGameOver: Bool) -> some View {
+        let isClassic = (theme == .pureClassic)
+        let accent: Color? = isClassic ? nil : spec.accentColor
+
+        return ZStack(alignment: .top) {
+            Color.black
+
+            // Realistic pure flat neon sample blocks at base of board
+            Canvas { context, size in
+                let cell = 30.0
+                let baseY = size.height - cell * 3
+                let sampleRows: [[Int]] = [
+                    [0, 1, 1, 0, 0, 2, 0, 0, 0, 0],
+                    [1, 1, 3, 3, 2, 2, 2, 0, 5, 5],
+                    [4, 4, 3, 3, 6, 6, 7, 7, 5, 5]
+                ]
+                for (r, row) in sampleRows.enumerated() {
+                    for (c, val) in row.enumerated() where val > 0 {
+                        let rect = CGRect(x: Double(c) * cell, y: baseY + Double(r) * cell, width: cell, height: cell)
+                        context.fill(Path(rect), with: .color(Color.fromIndex(val)))
+                    }
+                }
+            }
+
+            Rectangle()
+                .fill(Color.red)
+                .frame(width: GameConfig.gameWidth, height: 1.5)
+                .offset(y: GameConfig.redLineY)
+
+            // Sample Header HUD
+            VStack(spacing: 2) {
+                HStack(alignment: .center) {
+                    NextPieceView(shapeIndex: 0, accentColor: accent)
+                    Spacer()
+                    HStack(spacing: 6) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(Color.white.opacity(0.18))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke((accent ?? .clear).opacity(0.45), lineWidth: 0.8))
+                                .frame(width: 32, height: 32)
+                            Image(systemName: "pause.fill")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(accent ?? .white)
+                        }
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(Color.white.opacity(0.18))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke((accent ?? .clear).opacity(0.45), lineWidth: 0.8))
+                                .frame(width: 32, height: 32)
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundColor((accent ?? .white).opacity(0.9))
+                        }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+
+                Text("108,492")
+                    .font(.system(size: 44, weight: .bold))
+                    .foregroundColor(.white)
+                    .padding(.top, 2)
+            }
+
+            Text("High score: \(formatScore(max(engine.highscore, 384512))) >")
+                .font(.system(size: 14, weight: .regular))
+                .foregroundColor(.white.opacity(0.85))
+                .offset(y: GameConfig.redLineY + 12)
+
+            // Veil + Card
+            ZStack {
+                if !isClassic {
+                    Color.black.opacity(isGameOver ? 0.38 : 0.32)
+                    ThemeBackdropView(theme: theme, animate: true)
+                        .opacity(isGameOver ? 0.42 : 0.24)
+                } else {
+                    Color.black.opacity(isGameOver ? 0.45 : 0.20)
+                }
+
+                if isGameOver {
+                    VStack(spacing: 10) {
+                        Spacer().frame(height: 155)
+                        Text("You died")
+                            .font(.system(size: 36, weight: .bold))
+                            .foregroundColor(.red)
+                        Text("Final Score: 108,492")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(.white)
+                        Text("Press Space to Restart")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(isClassic ? .white : spec.buttonForegroundColor)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 7)
+                            .background(isClassic ? AnyShapeStyle(Color.white.opacity(0.2)) : AnyShapeStyle(spec.accentGradient))
+                            .cornerRadius(8)
+                    }
+                } else {
+                    VStack(spacing: 8) {
+                        Spacer().frame(height: 205)
+                        HStack(spacing: 8) {
+                            Image(systemName: "pause.circle.fill")
+                                .font(.system(size: 22))
+                                .foregroundColor((accent ?? .white).opacity(0.9))
+                            Text("PAUSED")
+                                .font(.system(size: 20, weight: .bold, design: .monospaced))
+                                .foregroundColor(.white)
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(isClassic ? Color.black.opacity(0.85) : spec.bgBottomColor.opacity(0.92)))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke((accent ?? .white).opacity(isClassic ? 0.3 : 0.48), lineWidth: 1.0))
+                        .shadow(color: (accent ?? .black).opacity(0.22), radius: 8)
+                    }
+                }
+            }
+        }
     }
 }

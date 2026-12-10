@@ -5,9 +5,13 @@ struct StudyLockOverlayView: View {
     @ObservedObject var lockManager = StudyLockManager.shared
     @ObservedObject var engine: GameEngine
     @ObservedObject private var history = ScoreHistoryManager.shared
+    var previewThemeOverride: StackerThemeID? = nil
     @FocusState private var isFieldFocused: Bool
 
     private var activeTheme: StackerThemeID {
+        if let override = previewThemeOverride {
+            return override
+        }
         let cumScore = history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
         return history.activeTheme(for: cumScore)
     }
@@ -15,19 +19,20 @@ struct StudyLockOverlayView: View {
     var body: some View {
         let theme = activeTheme
         let spec = theme.spec
+        let isPreview = previewThemeOverride != nil
 
         ZStack {
             // Themed focus backdrop (supports rich gradients & live animated themes)
             ThemeBackdropView(theme: theme, animate: true)
                 .ignoresSafeArea()
 
-            if lockManager.sessionJustFinished {
+            if lockManager.sessionJustFinished && !isPreview {
                 sessionCompletedContent(spec: spec)
             } else {
-                activeLockContent(spec: spec)
+                activeLockContent(spec: spec, isPreview: isPreview)
             }
 
-            if lockManager.showEmergencyUnlock {
+            if lockManager.showEmergencyUnlock && !isPreview {
                 Color.black.opacity(0.84)
                     .ignoresSafeArea()
                     .onTapGesture {
@@ -40,20 +45,20 @@ struct StudyLockOverlayView: View {
                     .transition(.opacity)
             }
         }
-        .frame(width: GameConfig.gameWidth, height: GameConfig.gameHeight)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - Active Lock Screen
-    private func activeLockContent(spec: StackerThemeSpec) -> some View {
-        VStack(spacing: 14) {
-            Spacer().frame(height: 12)
+    private func activeLockContent(spec: StackerThemeSpec, isPreview: Bool) -> some View {
+        VStack(spacing: isPreview ? 10 : 14) {
+            Spacer().frame(height: isPreview ? 8 : 12)
 
             // Header Lock Badge
             HStack(spacing: 6) {
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: 15))
                     .foregroundColor(spec.accentColor)
-                Text("STUDY LOCK ACTIVE")
+                Text(isPreview ? "STUDY LOCK PREVIEW" : "STUDY LOCK ACTIVE")
                     .font(.system(size: 12, weight: .bold, design: .monospaced))
                     .foregroundColor(.white)
             }
@@ -67,20 +72,20 @@ struct StudyLockOverlayView: View {
                     .stroke(spec.accentColor.opacity(0.48), lineWidth: 1)
             )
 
-            Text(lockManager.sessionLabel)
+            Text(isPreview ? "Deep Work Focus Session" : lockManager.sessionLabel)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(.white.opacity(0.72))
 
-            Spacer()
+            Spacer(minLength: 4)
 
             // Large Glowing Countdown
             VStack(spacing: 4) {
-                Text(lockManager.formattedRemainingTime)
-                    .font(.system(size: 46, weight: .bold, design: .monospaced))
+                Text(isPreview ? "25:00" : lockManager.formattedRemainingTime)
+                    .font(.system(size: isPreview ? 42 : 46, weight: .bold, design: .monospaced))
                     .foregroundColor(.white)
-                    .shadow(color: spec.accentColor.opacity(0.48), radius: 14, x: 0, y: 0)
+                    .shadow(color: spec.accentColor.opacity(0.38), radius: 11, x: 0, y: 0)
 
-                Text("Locked until \(lockManager.formattedEndTime)")
+                Text(isPreview ? "Sample Study Block Timer" : "Locked until \(lockManager.formattedEndTime)")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(.white.opacity(0.7))
             }
@@ -95,7 +100,7 @@ struct StudyLockOverlayView: View {
 
                     RoundedRectangle(cornerRadius: 4)
                         .fill(spec.accentGradient)
-                        .frame(width: max(6, geo.size.width * CGFloat(lockManager.progress)), height: 6)
+                        .frame(width: max(6, geo.size.width * CGFloat(isPreview ? 0.62 : lockManager.progress)), height: 6)
                 }
             }
             .frame(height: 6)
@@ -172,9 +177,13 @@ struct StudyLockOverlayView: View {
             Spacer().frame(height: 4)
 
             // Bottom Actions
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 Button(action: {
-                    AppDelegate.shared?.hidePanel()
+                    if isPreview {
+                        engine.previewingTheme = nil
+                    } else {
+                        AppDelegate.shared?.hidePanel()
+                    }
                 }) {
                     HStack(spacing: 5) {
                         Image(systemName: "arrow.down.right.and.arrow.up.left")
@@ -183,7 +192,7 @@ struct StudyLockOverlayView: View {
                             .font(.system(size: 12, weight: .semibold))
                     }
                     .foregroundColor(.white)
-                    .frame(width: 240, height: 34)
+                    .frame(width: 240, height: 32)
                     .background(Color.black.opacity(0.42))
                     .background(spec.accentColor.opacity(0.18))
                     .cornerRadius(8)
@@ -194,24 +203,26 @@ struct StudyLockOverlayView: View {
                 }
                 .buttonStyle(.plain)
 
-                Button(action: {
-                    lockManager.showEmergencyUnlock.toggle()
-                    if lockManager.showEmergencyUnlock {
-                        AppDelegate.shared?.activateAndMakeKey()
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                            self.isFieldFocused = true
+                if !isPreview {
+                    Button(action: {
+                        lockManager.showEmergencyUnlock.toggle()
+                        if lockManager.showEmergencyUnlock {
+                            AppDelegate.shared?.activateAndMakeKey()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                                self.isFieldFocused = true
+                            }
                         }
+                    }) {
+                        Text(lockManager.showEmergencyUnlock ? "Hide Emergency Options" : "Emergency Unlock...")
+                            .font(.system(size: 10))
+                            .foregroundColor(.white.opacity(0.65))
+                            .underline()
                     }
-                }) {
-                    Text(lockManager.showEmergencyUnlock ? "Hide Emergency Options" : "Emergency Unlock...")
-                        .font(.system(size: 10))
-                        .foregroundColor(.white.opacity(0.65))
-                        .underline()
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
 
-            Spacer().frame(height: 10)
+            Spacer().frame(height: isPreview ? 6 : 10)
         }
     }
 
@@ -437,13 +448,14 @@ struct StudyLockSetupView: View {
     @ObservedObject var engine: GameEngine
     @ObservedObject var lockManager = StudyLockManager.shared
     @ObservedObject private var history = ScoreHistoryManager.shared
+    var previewThemeOverride: StackerThemeID? = nil
 
     private let presets: [Int] = [15, 25, 45, 60, 90, 120]
 
     var body: some View {
         let isNudged = lockManager.activeNudgePrompt != nil
         let cumScore = history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
-        let activeTheme = history.activeTheme(for: cumScore)
+        let activeTheme = previewThemeOverride ?? history.activeTheme(for: cumScore)
         let spec = activeTheme.spec
         let setupAccent = activeTheme == .pureClassic ? Color.yellow : spec.accentColor
         let setupButtonFg = activeTheme == .pureClassic ? Color.black : spec.buttonForegroundColor
