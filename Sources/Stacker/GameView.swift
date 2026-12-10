@@ -102,8 +102,7 @@ struct GameView: View {
                             Color.black.opacity(0.20)
                         } else {
                             Color.black.opacity(0.32)
-                            ThemeBackdropView(theme: activeTheme, animate: true)
-                                .opacity(0.24)
+                            ThemeBackdropView(theme: activeTheme, animate: true, intensity: 0.65, overlayAlpha: 0.34, showBaseGradient: false)
                         }
 
                         VStack(spacing: 8) {
@@ -235,8 +234,7 @@ struct GameView: View {
                     ZStack {
                         if !isClassic {
                             Color.black.opacity(0.38)
-                            ThemeBackdropView(theme: activeTheme, animate: true)
-                                .opacity(0.42)
+                            ThemeBackdropView(theme: activeTheme, animate: true, intensity: 0.70, overlayAlpha: 0.56, showBaseGradient: false)
                         } else {
                             Color.black.opacity(0.45)
                         }
@@ -685,8 +683,13 @@ struct ThemePreviewOverlayView: View {
             ZStack {
                 if !isClassic {
                     Color.black.opacity(isGameOver ? 0.38 : 0.32)
-                    ThemeBackdropView(theme: theme, animate: true)
-                        .opacity(isGameOver ? 0.42 : 0.24)
+                    ThemeBackdropView(
+                        theme: theme,
+                        animate: true,
+                        intensity: isGameOver ? 0.70 : 0.65,
+                        overlayAlpha: isGameOver ? 0.56 : 0.34,
+                        showBaseGradient: false
+                    )
                 } else {
                     Color.black.opacity(isGameOver ? 0.45 : 0.20)
                 }
