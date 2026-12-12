@@ -518,8 +518,8 @@ final class GameEngine: ObservableObject {
             // Progressively stricter re-check cadence after skipping a break
             breakCooldownTarget = StudyLockManager.shared.sessionNudgeSkips >= 2 ? 3 : 4
         } else {
-            // If toggled on mid-game with an existing stack (>= 4 rows), trigger cleanly once worked down
-            breakCooldownTarget = cleanliness.rowHeight >= 4 ? 2 : 4
+            // Wait until active clearing brings stack down near the bottom
+            breakCooldownTarget = cleanliness.rowHeight >= 4 ? 3 : 5
         }
     }
 
@@ -566,22 +566,12 @@ final class GameEngine: ObservableObject {
         clearsSinceBreakWatch += clearedLines
         peakRowsSinceBreakWatch = max(peakRowsSinceBreakWatch, clean.rowHeight)
 
+        // Strict near-empty triggers: only fire when board is completely cleared or practically nothing remains at the bottom
         let isPerfectClear = (clean.occupiedCells == 0 && clearedLines > 0 && piecesSinceBreakWatch >= 2)
-        guard isPerfectClear || piecesSinceBreakWatch >= breakCooldownTarget else {
-            return
-        }
+        let isBottomRowClear = (clearedLines > 0 && clean.occupiedCells <= 8 && clean.rowHeight <= 1 && clean.holes == 0 && piecesSinceBreakWatch >= max(2, breakCooldownTarget - 1))
+        let isAlmostNothingLeft = (clean.occupiedCells <= 5 && clean.rowHeight <= 2 && clean.holes == 0 && clearsSinceBreakWatch > 0 && piecesSinceBreakWatch >= breakCooldownTarget)
 
-        // Stricter cadence & higher-board activation thresholds:
-        // 1. Clean line clear leaving <= 24 blocks within bottom 5 rows (holes <= 1)
-        let isNearClearAfterClear = (clearedLines > 0 && clean.occupiedCells <= 24 && clean.rowHeight <= 5 && clean.holes <= 1)
-        // 2. Steady tidy low stack (<= 16 blocks within bottom 4 rows, holes <= 1) even without a final clear
-        let isAlmostEmptySteady = (clean.occupiedCells <= 16 && clean.rowHeight <= 4 && clean.holes <= 1)
-        // 3. Strong multi-line downstack recovery from a taller stack (>= 7 rows) into <= 6 rows
-        let isClutchDownstackBreak = (clearedLines >= 2 && peakRowsSinceBreakWatch >= 7 && clean.occupiedCells <= 28 && clean.rowHeight <= 6 && clean.holes <= 2)
-        // 4. Persistent safety nudge after 12+ pieces on a moderate clearable board (<= 7 rows, <= 36 blocks)
-        let isExtendedPlayNudge = (clearedLines > 0 && clean.rowHeight <= 7 && clean.occupiedCells <= 36 && piecesSinceBreakWatch >= 12)
-
-        guard isPerfectClear || isNearClearAfterClear || isAlmostEmptySteady || isClutchDownstackBreak || isExtendedPlayNudge else {
+        guard isPerfectClear || isBottomRowClear || isAlmostNothingLeft else {
             return
         }
 
