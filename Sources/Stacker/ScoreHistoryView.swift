@@ -33,18 +33,20 @@ struct ScoreHistoryView: View {
 
                     Spacer(minLength: 2)
 
-                    Button(action: {
-                        if isPreview {
-                            engine.previewingTheme = nil
-                        } else {
-                            engine.showHistory = false
+                    if !isNudged {
+                        Button(action: {
+                            if isPreview {
+                                engine.previewingTheme = nil
+                            } else {
+                                engine.showHistory = false
+                            }
+                        }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundColor(.white.opacity(0.65))
+                                .font(.system(size: 16))
                         }
-                    }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(.white.opacity(0.65))
-                            .font(.system(size: 16))
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 9)
                 .padding(.top, 10)
@@ -71,14 +73,23 @@ struct ScoreHistoryView: View {
                 HStack {
                     if isNudged {
                         Spacer()
-                        Button("Skip Break (Keep Playing)") {
-                            lockManager.dismissNudgeAsSkip(engine: engine)
-                            engine.showHistory = false
-                            engine.unpause()
+                        if lockManager.sessionNudgeSkips >= 1 && !lockManager.confirmSkipStep {
+                            Button("Skip Break (Requires Confirm)") {
+                                lockManager.confirmSkipStep = true
+                            }
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundColor(.orange.opacity(0.85))
+                            .buttonStyle(.plain)
+                        } else {
+                            Button(lockManager.confirmSkipStep ? "Confirm Skip — Really Keep Playing?" : "Skip Break (Keep Playing)") {
+                                lockManager.dismissNudgeAsSkip(engine: engine)
+                                engine.showHistory = false
+                                engine.unpause()
+                            }
+                            .font(.system(size: 10.5, weight: lockManager.confirmSkipStep ? .bold : .medium))
+                            .foregroundColor(lockManager.confirmSkipStep ? .red.opacity(0.95) : .gray.opacity(0.75))
+                            .buttonStyle(.plain)
                         }
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundColor(.gray.opacity(0.75))
-                        .buttonStyle(.plain)
                         Spacer()
                     } else {
                         Spacer()

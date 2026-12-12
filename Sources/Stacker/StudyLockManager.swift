@@ -33,6 +33,7 @@ final class StudyLockManager: ObservableObject {
         }
     }
     @Published var activeNudgePrompt: BreakNudgePrompt? = nil
+    @Published var confirmSkipStep: Bool = false
     @Published private(set) var sessionNudgeSkips: Int = 0
     @Published private(set) var totalNudgeSkips: Int = 0
 
@@ -114,20 +115,23 @@ final class StudyLockManager: ObservableObject {
     func toggleBreakNudge(engine: GameEngine?) {
         isBreakNudgeEnabled.toggle()
         if isBreakNudgeEnabled {
+            confirmSkipStep = false
             engine?.resetBreakWatch(afterSkip: false)
         } else {
+            confirmSkipStep = false
             activeNudgePrompt = nil
         }
     }
 
     func makeNudgePrompt(remainingBlocks: Int, rowHeight: Int, linesJustCleared: Int, boardScore: Int) -> BreakNudgePrompt {
+        confirmSkipStep = false
         let title: String
         if remainingBlocks == 0 {
             title = "CLEAR BOARD — STOP HERE!"
-        } else if remainingBlocks <= 8 {
-            title = "ALMOST CLEAR — LOCK IN!"
+        } else if remainingBlocks <= 14 {
+            title = "CLEAN STACK — LOCK IN NOW!"
         } else {
-            title = "CLEAN BREAK — BACK TO WORK!"
+            title = "GOOD PAUSE POINT — WORK!"
         }
 
         let msg: String
@@ -136,12 +140,12 @@ final class StudyLockManager: ObservableObject {
                 msg = "0 blocks left (\(boardScore) pts saved). Don't start another tower — lock Stacker and get back to work."
             } else {
                 let rowUnit = rowHeight == 1 ? "row" : "rows"
-                msg = "Only \(remainingBlocks) blocks across \(rowHeight) \(rowUnit). Best stopping point you'll get — set a lock and close."
+                msg = "\(remainingBlocks) blocks across \(rowHeight) \(rowUnit). Great stopping height right here — set a lock and close."
             }
         } else if sessionNudgeSkips == 1 {
-            msg = "You skipped once already! Clean \(remainingBlocks)-block board right here — lock it before you get pulled back in."
+            msg = "Skipped once already! Re-checking strictly at \(remainingBlocks) blocks (\(rowHeight) rows). Lock in now."
         } else {
-            msg = "Skipped \(sessionNudgeSkips)x this session! That 'one more piece' loop steals your focus. Lock & close right now."
+            msg = "Skipped \(sessionNudgeSkips)x this session! Next prompt drops to 3 pieces. Stop stalling and lock Stacker now."
         }
 
         return BreakNudgePrompt(
@@ -157,6 +161,7 @@ final class StudyLockManager: ObservableObject {
 
     func confirmLockFromNudge(engine: GameEngine) {
         activeNudgePrompt = nil
+        confirmSkipStep = false
         sessionNudgeSkips = 0
         engine.autoPause()
         engine.saveCurrentState()
@@ -171,6 +176,7 @@ final class StudyLockManager: ObservableObject {
     func dismissNudgeAsSkip(engine: GameEngine?) {
         guard activeNudgePrompt != nil else { return }
         activeNudgePrompt = nil
+        confirmSkipStep = false
         sessionNudgeSkips += 1
         totalNudgeSkips += 1
         UserDefaults.standard.set(totalNudgeSkips, forKey: "stacker_break_nudge_skips")
