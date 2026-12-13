@@ -255,6 +255,11 @@ final class GameEngine: ObservableObject {
         guard !StudyLockManager.shared.isLocked else { return }
         endShowcaseModeIfNeeded()
         flushActiveTime(persist: true)
+        // Archive any active in-progress run before resetting so restarted games still count toward all-time totals
+        if !isDead && !isShowcaseActive && (score > 0 || linesCleared > 0) {
+            ScoreHistoryManager.shared.recordGameFinished(score: score, lines: linesCleared, duration: currentRunTime)
+            StateManager.shared.clearState()
+        }
         arena = Array(repeating: Array(repeating: 0, count: GameConfig.columns), count: GameConfig.rows)
         score = 0
         linesCleared = 0

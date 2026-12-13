@@ -13,7 +13,7 @@ struct StudyLockOverlayView: View {
         if let override = previewThemeOverride {
             return override
         }
-        let cumScore = history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
+        let cumScore = history.cumulativeScore(liveScore: engine.score, isDead: engine.isDead, isShowcaseActive: engine.isShowcaseActive)
         return history.activeTheme(for: cumScore)
     }
 
@@ -455,7 +455,7 @@ struct StudyLockSetupView: View {
 
     var body: some View {
         let isNudged = lockManager.activeNudgePrompt != nil
-        let cumScore = history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
+        let cumScore = history.cumulativeScore(liveScore: engine.score, isDead: engine.isDead, isShowcaseActive: engine.isShowcaseActive)
         let activeTheme = previewThemeOverride ?? history.activeTheme(for: cumScore)
         let spec = activeTheme.spec
         let setupAccent = activeTheme == .pureClassic ? Color.yellow : spec.accentColor

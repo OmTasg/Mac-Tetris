@@ -129,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func quitApp() {
         engine.endShowcaseModeIfNeeded()
         engine.saveCurrentState()
-        ScoreHistoryManager.shared.save()
+        ScoreHistoryManager.shared.saveAndWait()
         NSApp.terminate(nil)
     }
 

@@ -42,16 +42,29 @@ struct ScoreEntry: Codable, Identifiable {
 }
 
 struct HistoryStorage: Codable {
-    var entries: [ScoreEntry]
+    var entries: [ScoreEntry]            // Top 50 high scores for the Leaderboard
+    var allRuns: [ScoreEntry]?           // Uncapped log of all individually recorded runs
+    var archivedBaselineScore: Int?      // Aggregate score from legacy non-top-50 runs already counted in analytics
+    var archivedBaselineGames: Int?      // Count of legacy non-top-50 runs already counted in analytics
     var totalPlayTime: Double
     var analytics: GameAnalytics?
 
     enum CodingKeys: String, CodingKey {
-        case entries, totalPlayTime, analytics
+        case entries, allRuns, archivedBaselineScore, archivedBaselineGames, totalPlayTime, analytics
     }
 
-    init(entries: [ScoreEntry], totalPlayTime: Double, analytics: GameAnalytics? = nil) {
+    init(
+        entries: [ScoreEntry],
+        allRuns: [ScoreEntry]? = nil,
+        archivedBaselineScore: Int? = nil,
+        archivedBaselineGames: Int? = nil,
+        totalPlayTime: Double,
+        analytics: GameAnalytics? = nil
+    ) {
         self.entries = entries
+        self.allRuns = allRuns
+        self.archivedBaselineScore = archivedBaselineScore
+        self.archivedBaselineGames = archivedBaselineGames
         self.totalPlayTime = totalPlayTime
         self.analytics = analytics
     }
@@ -59,6 +72,9 @@ struct HistoryStorage: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         entries = try c.decodeIfPresent([ScoreEntry].self, forKey: .entries) ?? []
+        allRuns = try c.decodeIfPresent([ScoreEntry].self, forKey: .allRuns)
+        archivedBaselineScore = try c.decodeIfPresent(Int.self, forKey: .archivedBaselineScore)
+        archivedBaselineGames = try c.decodeIfPresent(Int.self, forKey: .archivedBaselineGames)
         totalPlayTime = try c.decodeIfPresent(Double.self, forKey: .totalPlayTime) ?? 0
         analytics = try c.decodeIfPresent(GameAnalytics.self, forKey: .analytics)
     }
@@ -178,9 +194,13 @@ struct GameAnalytics: Codable {
     }
 
     var scorePerMinute: Double {
+        scorePerMinute(liveScore: 0)
+    }
+
+    func scorePerMinute(liveScore: Int) -> Double {
         let minutes = totalPlayTime / 60.0
         guard minutes >= 0.1 else { return 0 }
-        return Double(totalScore) / minutes
+        return Double(totalScore + max(0, liveScore)) / minutes
     }
 
     var hardDropPercentage: Double {
@@ -655,8 +675,12 @@ final class ScoreHistoryManager: ObservableObject {
     static let shared = ScoreHistoryManager()
 
     private let fileURL: URL
+    private let saveQueue = DispatchQueue(label: "com.omtasgaonkar.stacker.historySave", qos: .utility)
 
-    @Published private(set) var entries: [ScoreEntry] = []
+    @Published private(set) var entries: [ScoreEntry] = []          // Top 50 Leaderboard
+    @Published private(set) var allRuns: [ScoreEntry] = []          // Uncapped run history (all games recorded)
+    @Published private(set) var archivedBaselineScore: Int = 0      // Pre-migration runs not stored individually
+    @Published private(set) var archivedBaselineGames: Int = 0
     @Published private(set) var totalPlayTime: Double = 0
     @Published private(set) var analytics: GameAnalytics = GameAnalytics()
     @Published var equippedTheme: StackerThemeID = .pureClassic
@@ -718,53 +742,129 @@ final class ScoreHistoryManager: ObservableObject {
         UserDefaults.standard.set(false, forKey: headerRankKey)
     }
 
+    var top50ScoreSum: Int {
+        entries.reduce(0) { $0 + $1.score }
+    }
+
+    /// Authoritative cumulative score across every game ever played (completed + archived runs), never limited to top 50.
+    var lifetimeCompletedScore: Int {
+        let runsTotal = archivedBaselineScore + allRuns.reduce(0) { $0 + $1.score }
+        return max(analytics.totalScore, runsTotal)
+    }
+
+    var totalRunsRecordedCount: Int {
+        max(analytics.totalGamesPlayed, archivedBaselineGames + allRuns.count)
+    }
+
+    var nonTop50ScoreSum: Int {
+        max(0, lifetimeCompletedScore - top50ScoreSum)
+    }
+
+    var nonTop50GamesCount: Int {
+        max(0, totalRunsRecordedCount - entries.count)
+    }
+
+    func cumulativeScore(liveScore: Int, isDead: Bool, isShowcaseActive: Bool) -> Int {
+        lifetimeCompletedScore + ((isDead || isShowcaseActive) ? 0 : max(0, liveScore))
+    }
+
     func load() {
         guard FileManager.default.fileExists(atPath: fileURL.path),
               let data = try? Data(contentsOf: fileURL) else {
             entries = []
+            allRuns = []
+            archivedBaselineScore = 0
+            archivedBaselineGames = 0
             totalPlayTime = 0
             analytics = GameAnalytics()
             return
         }
 
-        // Try decoding new storage format with totalPlayTime and analytics
+        // Decode HistoryStorage (including uncapped allRuns when present)
         if let storage = try? JSONDecoder().decode(HistoryStorage.self, from: data) {
-            entries = storage.entries.sorted { $0.score > $1.score }
             totalPlayTime = storage.totalPlayTime
-            let topEntriesSum = entries.reduce(0) { $0 + $1.score }
+
+            if let storedRuns = storage.allRuns {
+                allRuns = storedRuns.sorted { $0.date > $1.date }
+                archivedBaselineScore = max(0, storage.archivedBaselineScore ?? 0)
+                archivedBaselineGames = max(0, storage.archivedBaselineGames ?? 0)
+                let combinedBestEntries = Dictionary(
+                    (storage.entries + storedRuns.filter { $0.score > 0 }).map { ($0.id, $0) },
+                    uniquingKeysWith: { existing, _ in existing }
+                ).values.sorted { $0.score > $1.score }
+                entries = Array(combinedBestEntries.prefix(50))
+            } else {
+                // Migrate legacy file that only persisted top-50 entries alongside lifetime analytics
+                entries = Array(storage.entries.sorted { $0.score > $1.score }.prefix(50))
+                allRuns = entries.sorted { $0.date > $1.date }
+                let knownSum = allRuns.reduce(0) { $0 + $1.score }
+                if let existingAnalytics = storage.analytics {
+                    archivedBaselineScore = max(0, existingAnalytics.totalScore - knownSum)
+                    archivedBaselineGames = max(0, existingAnalytics.totalGamesPlayed - allRuns.count)
+                } else {
+                    archivedBaselineScore = 0
+                    archivedBaselineGames = 0
+                }
+            }
+
+            let allRunsTotalScore = archivedBaselineScore + allRuns.reduce(0) { $0 + $1.score }
+            let allRunsTotalGames = archivedBaselineGames + allRuns.count
+
             if var existingAnalytics = storage.analytics {
                 existingAnalytics.totalPlayTime = max(existingAnalytics.totalPlayTime, storage.totalPlayTime)
-                existingAnalytics.totalScore = max(existingAnalytics.totalScore, topEntriesSum)
+                existingAnalytics.totalScore = max(existingAnalytics.totalScore, allRunsTotalScore)
+                existingAnalytics.totalGamesPlayed = max(existingAnalytics.totalGamesPlayed, allRunsTotalGames)
                 existingAnalytics.highestScore = max(existingAnalytics.highestScore, entries.first?.score ?? 0)
                 analytics = existingAnalytics
             } else {
-                analytics = seedAnalyticsFromHistory(entries: entries, totalPlayTime: totalPlayTime)
+                analytics = seedAnalyticsFromHistory(
+                    runs: allRuns,
+                    baselineScore: archivedBaselineScore,
+                    baselineGames: archivedBaselineGames,
+                    totalPlayTime: totalPlayTime
+                )
             }
             return
         }
 
-        // Fallback for previous [ScoreEntry] format
+        // Fallback for earliest [ScoreEntry] format
         if let oldEntries = try? JSONDecoder().decode([ScoreEntry].self, from: data) {
-            entries = oldEntries.sorted { $0.score > $1.score }
+            allRuns = oldEntries.sorted { $0.date > $1.date }
+            entries = Array(oldEntries.filter { $0.score > 0 }.sorted { $0.score > $1.score }.prefix(50))
+            archivedBaselineScore = 0
+            archivedBaselineGames = 0
             totalPlayTime = 0
-            analytics = seedAnalyticsFromHistory(entries: entries, totalPlayTime: 0)
+            analytics = seedAnalyticsFromHistory(
+                runs: allRuns,
+                baselineScore: 0,
+                baselineGames: 0,
+                totalPlayTime: 0
+            )
             return
         }
 
         entries = []
+        allRuns = []
+        archivedBaselineScore = 0
+        archivedBaselineGames = 0
         totalPlayTime = 0
         analytics = GameAnalytics()
     }
 
-    private func seedAnalyticsFromHistory(entries: [ScoreEntry], totalPlayTime: Double) -> GameAnalytics {
+    private func seedAnalyticsFromHistory(
+        runs: [ScoreEntry],
+        baselineScore: Int,
+        baselineGames: Int,
+        totalPlayTime: Double
+    ) -> GameAnalytics {
         var a = GameAnalytics()
-        a.totalGamesPlayed = entries.count
+        a.totalGamesPlayed = baselineGames + runs.count
         a.totalPlayTime = totalPlayTime
-        a.totalScore = entries.reduce(0) { $0 + $1.score }
-        a.totalLinesCleared = entries.reduce(0) { $0 + $1.lines }
-        a.highestScore = entries.map(\.score).max() ?? 0
-        a.highestLines = entries.map(\.lines).max() ?? 0
-        a.longestRunDuration = entries.map(\.duration).max() ?? 0
+        a.totalScore = baselineScore + runs.reduce(0) { $0 + $1.score }
+        a.totalLinesCleared = runs.reduce(0) { $0 + $1.lines }
+        a.highestScore = runs.map(\.score).max() ?? 0
+        a.highestLines = runs.map(\.lines).max() ?? 0
+        a.longestRunDuration = runs.map(\.duration).max() ?? 0
         return a
     }
 
@@ -811,33 +911,66 @@ final class ScoreHistoryManager: ObservableObject {
     }
 
     func recordGameFinished(score: Int, lines: Int, duration: TimeInterval) {
-        analytics.totalGamesPlayed += 1
-        analytics.totalScore += score
+        let entry = ScoreEntry(id: UUID(), score: max(0, score), lines: max(0, lines), duration: max(0, duration), date: Date())
+        allRuns.insert(entry, at: 0)
+
+        analytics.totalGamesPlayed = max(analytics.totalGamesPlayed + 1, archivedBaselineGames + allRuns.count)
+        let runsTotal = archivedBaselineScore + allRuns.reduce(0) { $0 + $1.score }
+        analytics.totalScore = max(analytics.totalScore + max(0, score), runsTotal)
         analytics.longestRunDuration = max(analytics.longestRunDuration, duration)
         analytics.highestScore = max(analytics.highestScore, score)
         analytics.highestLines = max(analytics.highestLines, lines)
-        record(score: score, lines: lines, duration: duration)
+
+        if score > 0 {
+            updateLeaderboard(with: entry)
+        }
+        save()
     }
 
     func record(score: Int, lines: Int, duration: TimeInterval) {
         guard score > 0 else { return }
         let newEntry = ScoreEntry(id: UUID(), score: score, lines: lines, duration: duration, date: Date())
-        entries.append(newEntry)
+        updateLeaderboard(with: newEntry)
+        save()
+    }
+
+    private func updateLeaderboard(with entry: ScoreEntry) {
+        entries.append(entry)
         entries.sort { $0.score > $1.score }
         if entries.count > 50 {
             entries = Array(entries.prefix(50))
         }
-        save()
     }
 
     var highestScore: Int {
         entries.first?.score ?? analytics.highestScore
     }
 
+    private func makeStorageSnapshot() -> HistoryStorage {
+        HistoryStorage(
+            entries: entries,
+            allRuns: allRuns,
+            archivedBaselineScore: archivedBaselineScore,
+            archivedBaselineGames: archivedBaselineGames,
+            totalPlayTime: totalPlayTime,
+            analytics: analytics
+        )
+    }
+
     func save() {
-        let storage = HistoryStorage(entries: entries, totalPlayTime: totalPlayTime, analytics: analytics)
+        let storage = makeStorageSnapshot()
         let url = self.fileURL
-        DispatchQueue.global(qos: .utility).async {
+        saveQueue.async {
+            guard let data = try? JSONEncoder().encode(storage) else { return }
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    /// Synchronous flush for tests and clean shutdown.
+    func saveAndWait() {
+        let storage = makeStorageSnapshot()
+        let url = self.fileURL
+        saveQueue.sync {
             guard let data = try? JSONEncoder().encode(storage) else { return }
             try? data.write(to: url, options: .atomic)
         }

@@ -9,7 +9,7 @@ struct ScoreHistoryView: View {
     var body: some View {
         let isPreview = previewThemeOverride != nil
         let isNudged = !isPreview && lockManager.activeNudgePrompt != nil
-        let cumScore = history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
+        let cumScore = history.cumulativeScore(liveScore: engine.score, isDead: engine.isDead, isShowcaseActive: engine.isShowcaseActive)
         let activeTheme = previewThemeOverride ?? history.activeTheme(for: cumScore)
         let themeSpec = activeTheme.spec
 
@@ -339,8 +339,12 @@ struct AnalyticsDashboardView: View {
     @ObservedObject private var lockManager = StudyLockManager.shared
     @ObservedObject private var history = ScoreHistoryManager.shared
 
+    private var liveRunScore: Int {
+        (engine.isDead || engine.isShowcaseActive) ? 0 : max(0, engine.score)
+    }
+
     private var cumulativeScore: Int {
-        analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
+        history.cumulativeScore(liveScore: engine.score, isDead: engine.isDead, isShowcaseActive: engine.isShowcaseActive)
     }
 
     private var isCurrentRunBest: Bool {
@@ -390,7 +394,7 @@ struct AnalyticsDashboardView: View {
                         AnalyticsMetricTile(
                             title: "Average Run",
                             value: formatTime(analytics.averageRunDuration),
-                            subtitle: "\(analytics.totalGamesPlayed) runs logged",
+                            subtitle: "\(formatScore(history.totalRunsRecordedCount)) runs logged",
                             icon: "timer",
                             iconColor: .green
                         )
@@ -420,7 +424,7 @@ struct AnalyticsDashboardView: View {
 
                         AnalyticsMetricTile(
                             title: "Score / Min",
-                            value: String(format: "%.0f", analytics.scorePerMinute),
+                            value: String(format: "%.0f", analytics.scorePerMinute(liveScore: liveRunScore)),
                             subtitle: "Points efficiency",
                             icon: "chart.line.uptrend.xyaxis",
                             iconColor: .purple
@@ -437,7 +441,7 @@ struct AnalyticsDashboardView: View {
                         AnalyticsMetricTile(
                             title: "Avg Score / Run",
                             value: formatScore(analytics.averageScore),
-                            subtitle: "Per-game points",
+                            subtitle: "All \(formatScore(history.totalRunsRecordedCount)) runs",
                             icon: "target",
                             iconColor: .mint
                         )
@@ -797,6 +801,14 @@ struct AnalyticsDashboardView: View {
                         Text("ALL-TIME SCORE")
                             .font(.system(size: 8.5, weight: .bold, design: .monospaced))
                             .foregroundColor(.gray)
+                        if liveRunScore > 0 {
+                            Text("+\(formatCompactScore(liveRunScore)) LIVE")
+                                .font(.system(size: 7.5, weight: .black, design: .monospaced))
+                                .foregroundColor(.yellow)
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(Color.yellow.opacity(0.16)))
+                        }
                         Spacer()
                         Text("RANK \(curTier.numeral)")
                             .font(.system(size: 8.5, weight: .black, design: .monospaced))
@@ -812,9 +824,10 @@ struct AnalyticsDashboardView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
 
-                    Text("\(curTier.title) • \(formatScore(analytics.totalGamesPlayed)) runs")
+                    Text("\(curTier.title) • All \(formatScore(history.totalRunsRecordedCount)) runs")
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundColor(accent)
+                        .lineLimit(1)
                 }
             }
 
@@ -856,6 +869,17 @@ struct AnalyticsDashboardView: View {
                         Text("\(CumulativeTierCatalog.allTiers.count) / \(CumulativeTierCatalog.allTiers.count)")
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .foregroundColor(.yellow)
+                    }
+                }
+
+                if history.nonTop50GamesCount > 0 && history.nonTop50ScoreSum > 0 {
+                    HStack {
+                        Text("Includes +\(formatScore(history.nonTop50ScoreSum)) across \(formatScore(history.nonTop50GamesCount)) runs outside top 50")
+                            .font(.system(size: 8, weight: .medium))
+                            .foregroundColor(.white.opacity(0.55))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        Spacer(minLength: 0)
                     }
                 }
             }
@@ -1003,7 +1027,7 @@ struct CustomizationsTabView: View {
     @ObservedObject private var history = ScoreHistoryManager.shared
 
     private var cumulativeScore: Int {
-        history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
+        history.cumulativeScore(liveScore: engine.score, isDead: engine.isDead, isShowcaseActive: engine.isShowcaseActive)
     }
 
     var body: some View {

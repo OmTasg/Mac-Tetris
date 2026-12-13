@@ -7,7 +7,7 @@ struct GameView: View {
     @ObservedObject private var history = ScoreHistoryManager.shared
 
     var body: some View {
-        let activeCumScore = history.analytics.totalScore + ((engine.isDead || engine.isShowcaseActive) ? 0 : engine.score)
+        let activeCumScore = history.cumulativeScore(liveScore: engine.score, isDead: engine.isDead, isShowcaseActive: engine.isShowcaseActive)
         let activeTheme = history.activeTheme(for: activeCumScore)
         let effectiveTheme = engine.previewingTheme ?? activeTheme
         let themeSpec = activeTheme.spec
