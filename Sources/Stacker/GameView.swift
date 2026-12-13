@@ -25,11 +25,25 @@ struct GameView: View {
                 )
             } else {
                 VStack(spacing: 0) {
-                    // Main Playing Area (Pure Black Arena Canvas + Header + Overlays)
+                    // Main Playing Area (Classic or Subtle Themed Arena Backdrop + Flat Neon Blocks + Header + Overlays)
                     ZStack(alignment: .top) {
-                        // Pure Solid Black Background (keeps flat neon blocks 100% pure classic)
-                        Color.black
+                        if isClassic {
+                            // Pure Classic keeps solid pitch black
+                            Color.black
+                                .ignoresSafeArea()
+                        } else {
+                            // Subtle, low-luminance gameplay backdrop that auto-pauses when covered by overlays
+                            let isArenaCovered = engine.isPaused || engine.isDead || engine.showHistory || lockManager.isLocked || lockManager.sessionJustFinished
+                            ThemeBackdropView(
+                                theme: activeTheme,
+                                animate: true,
+                                intensity: 0.33,
+                                overlayAlpha: 0.72,
+                                style: .subtleGameplay,
+                                pauseAnimations: isArenaCovered
+                            )
                             .ignoresSafeArea()
+                        }
 
                 // Main Arena Canvas (Exactly 300 x 540 pt) — Pure Flat Neon Blocks
                 Canvas { context, _ in
@@ -518,14 +532,16 @@ struct ThemePreviewOverlayView: View {
             // 1. Live Surface Viewport
             ZStack {
                 switch engine.previewSurface {
+                case .gameplay:
+                    boardSampleView(surface: .gameplay)
                 case .studyLock:
                     StudyLockOverlayView(engine: engine, previewThemeOverride: theme)
                 case .menu:
                     ScoreHistoryView(engine: engine, previewThemeOverride: theme)
                 case .paused:
-                    pausedAndGameOverSample(isGameOver: false)
+                    boardSampleView(surface: .paused)
                 case .gameOver:
-                    pausedAndGameOverSample(isGameOver: true)
+                    boardSampleView(surface: .gameOver)
                 }
             }
             .frame(width: GameConfig.gameWidth, height: previewHeight)
@@ -581,7 +597,7 @@ struct ThemePreviewOverlayView: View {
                 }
                 .padding(.horizontal, 10)
 
-                // Segmented Surface Switcher (Study Lock / Menus / Pause / Game Over)
+                // Segmented Surface Switcher (Play / Lock / Menus / Pause / Game Over)
                 HStack(spacing: 4) {
                     ForEach(ThemePreviewSurface.allCases, id: \.self) { surface in
                         let selected = (engine.previewSurface == surface)
@@ -589,8 +605,11 @@ struct ThemePreviewOverlayView: View {
                             engine.previewSurface = surface
                         }) {
                             Text(surface.rawValue)
-                                .font(.system(size: 9, weight: .bold))
+                                .font(.system(size: 8.5, weight: .bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                                 .foregroundColor(selected ? spec.buttonForegroundColor : .white.opacity(0.72))
+                                .padding(.horizontal, 2)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 20)
                                 .background(
@@ -610,14 +629,26 @@ struct ThemePreviewOverlayView: View {
         .frame(width: GameConfig.gameWidth, height: GameConfig.totalHeight)
     }
 
-    private func pausedAndGameOverSample(isGameOver: Bool) -> some View {
+    private func boardSampleView(surface: ThemePreviewSurface) -> some View {
         let isClassic = (theme == .pureClassic)
         let accent: Color? = isClassic ? nil : spec.accentColor
+        let isLivePlay = (surface == .gameplay)
 
         return ZStack(alignment: .top) {
-            Color.black
+            if isClassic {
+                Color.black
+            } else {
+                ThemeBackdropView(
+                    theme: theme,
+                    animate: true,
+                    intensity: 0.33,
+                    overlayAlpha: 0.72,
+                    style: .subtleGameplay,
+                    pauseAnimations: !isLivePlay
+                )
+            }
 
-            // Realistic pure flat neon sample blocks at base of board
+            // Realistic pure flat neon sample blocks + mid-air falling tetromino during live Play preview
             Canvas { context, size in
                 let cell = 30.0
                 let baseY = size.height - cell * 3
@@ -630,6 +661,14 @@ struct ThemePreviewOverlayView: View {
                     for (c, val) in row.enumerated() where val > 0 {
                         let rect = CGRect(x: Double(c) * cell, y: baseY + Double(r) * cell, width: cell, height: cell)
                         context.fill(Path(rect), with: .color(Color.fromIndex(val)))
+                    }
+                }
+                if isLivePlay {
+                    // Sample falling purple L-piece cleanly demonstrating block contrast over themed arena
+                    let fallingCells = [(4, 6), (4, 7), (4, 8), (5, 8)]
+                    for (col, row) in fallingCells {
+                        let rect = CGRect(x: Double(col) * cell, y: Double(row) * cell, width: cell, height: cell)
+                        context.fill(Path(rect), with: .color(Color.fromIndex(4)))
                     }
                 }
             }
@@ -679,54 +718,56 @@ struct ThemePreviewOverlayView: View {
                 .foregroundColor(.white.opacity(0.85))
                 .offset(y: GameConfig.redLineY + 12)
 
-            // Veil + Card
-            ZStack {
-                if !isClassic {
-                    Color.black.opacity(isGameOver ? 0.38 : 0.32)
-                    ThemeBackdropView(
-                        theme: theme,
-                        animate: true,
-                        intensity: isGameOver ? 0.70 : 0.65,
-                        overlayAlpha: isGameOver ? 0.56 : 0.34,
-                        showBaseGradient: false
-                    )
-                } else {
-                    Color.black.opacity(isGameOver ? 0.45 : 0.20)
-                }
-
-                if isGameOver {
-                    VStack(spacing: 10) {
-                        Spacer().frame(height: 155)
-                        Text("You died")
-                            .font(.system(size: 36, weight: .bold))
-                            .foregroundColor(.red)
-                        Text("Final Score: 108,492")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white)
-                        Text("Press Space to Restart")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(isClassic ? .white : spec.buttonForegroundColor)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 7)
-                            .background(isClassic ? AnyShapeStyle(Color.white.opacity(0.2)) : AnyShapeStyle(spec.accentGradient))
-                            .cornerRadius(8)
+            if !isLivePlay {
+                let isGameOver = (surface == .gameOver)
+                ZStack {
+                    if !isClassic {
+                        Color.black.opacity(isGameOver ? 0.38 : 0.32)
+                        ThemeBackdropView(
+                            theme: theme,
+                            animate: true,
+                            intensity: isGameOver ? 0.70 : 0.65,
+                            overlayAlpha: isGameOver ? 0.56 : 0.34,
+                            showBaseGradient: false
+                        )
+                    } else {
+                        Color.black.opacity(isGameOver ? 0.45 : 0.20)
                     }
-                } else {
-                    VStack(spacing: 8) {
-                        Spacer().frame(height: 205)
-                        HStack(spacing: 8) {
-                            Image(systemName: "pause.circle.fill")
-                                .font(.system(size: 22))
-                                .foregroundColor((accent ?? .white).opacity(0.9))
-                            Text("PAUSED")
-                                .font(.system(size: 20, weight: .bold, design: .monospaced))
+
+                    if isGameOver {
+                        VStack(spacing: 10) {
+                            Spacer().frame(height: 155)
+                            Text("You died")
+                                .font(.system(size: 36, weight: .bold))
+                                .foregroundColor(.red)
+                            Text("Final Score: 108,492")
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundColor(.white)
+                            Text("Press Space to Restart")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundColor(isClassic ? .white : spec.buttonForegroundColor)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 7)
+                                .background(isClassic ? AnyShapeStyle(Color.white.opacity(0.2)) : AnyShapeStyle(spec.accentGradient))
+                                .cornerRadius(8)
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 10)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(isClassic ? Color.black.opacity(0.85) : spec.bgBottomColor.opacity(0.92)))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke((accent ?? .white).opacity(isClassic ? 0.3 : 0.48), lineWidth: 1.0))
-                        .shadow(color: (accent ?? .black).opacity(0.22), radius: 8)
+                    } else {
+                        VStack(spacing: 8) {
+                            Spacer().frame(height: 205)
+                            HStack(spacing: 8) {
+                                Image(systemName: "pause.circle.fill")
+                                    .font(.system(size: 22))
+                                    .foregroundColor((accent ?? .white).opacity(0.9))
+                                Text("PAUSED")
+                                    .font(.system(size: 20, weight: .bold, design: .monospaced))
+                                    .foregroundColor(.white)
+                            }
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 10)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(isClassic ? Color.black.opacity(0.85) : spec.bgBottomColor.opacity(0.92)))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke((accent ?? .white).opacity(isClassic ? 0.3 : 0.48), lineWidth: 1.0))
+                            .shadow(color: (accent ?? .black).opacity(0.22), radius: 8)
+                        }
                     }
                 }
             }

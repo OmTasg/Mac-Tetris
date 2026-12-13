@@ -25,6 +25,11 @@ extension StackerThemeSpec {
     }
 }
 
+enum ThemeBackdropStyle {
+    case standard
+    case subtleGameplay
+}
+
 struct ThemeBackdropView: View {
     let theme: StackerThemeID
     var animate: Bool = true
@@ -32,15 +37,20 @@ struct ThemeBackdropView: View {
     var intensity: Double = 0.74
     var overlayAlpha: Double = 1.0
     var showBaseGradient: Bool = true
+    var style: ThemeBackdropStyle = .standard
+    var pauseAnimations: Bool = false
     @ObservedObject private var windowManager = WindowManager.shared
 
     var body: some View {
         let spec = theme.spec
+        let isGameplay = (style == .subtleGameplay)
         let useMetal = spec.isAnimated && animate && MetalShaderPipeline.shared.pipelineState != nil
-        let shouldAnimate = animate && windowManager.isPanelVisible
+        let shouldAnimate = animate && !pauseAnimations && windowManager.isPanelVisible
 
         ZStack {
-            if showBaseGradient {
+            if isGameplay {
+                gameplayBaseLayer(spec: spec)
+            } else if showBaseGradient {
                 LinearGradient(
                     colors: [spec.bgTopColor, spec.bgBottomColor],
                     startPoint: .topLeading,
@@ -50,31 +60,39 @@ struct ThemeBackdropView: View {
 
             if theme != .pureClassic && !useMetal {
                 RadialGradient(
-                    colors: [spec.accentColor.opacity(0.16 * overlayAlpha), Color.clear],
+                    colors: [spec.accentColor.opacity((isGameplay ? 0.13 : 0.16) * overlayAlpha), Color.clear],
                     center: .topTrailing,
                     startRadius: 8,
-                    endRadius: 240
+                    endRadius: isGameplay ? 210 : 240
                 )
                 RadialGradient(
-                    colors: [spec.secondaryAccentColor.opacity(0.13 * overlayAlpha), Color.clear],
+                    colors: [spec.secondaryAccentColor.opacity((isGameplay ? 0.10 : 0.13) * overlayAlpha), Color.clear],
                     center: .bottomLeading,
                     startRadius: 6,
-                    endRadius: 230
+                    endRadius: isGameplay ? 200 : 230
                 )
             }
 
             if useMetal {
                 MetalThemeShaderView(
                     modeIndex: spec.animationKind.metalModeIndex,
-                    intensity: Float(intensity),
-                    overlayAlpha: Float(overlayAlpha),
+                    intensity: Float(isGameplay ? min(intensity, 0.33) : intensity),
+                    overlayAlpha: Float(isGameplay ? min(overlayAlpha, 0.72) : overlayAlpha),
+                    preferredFPS: isGameplay ? 15 : 24,
                     paused: !shouldAnimate
                 )
             }
 
             // Crisp vector/astronomical/architectural layers paired with Metal shaders or static thumbnails
             if spec.animationKind != .none {
-                if spec.isAnimated && animate {
+                if isGameplay {
+                    if needsGameplayStaticSilhouette(spec.animationKind) {
+                        Canvas { context, size in
+                            drawGameplaySilhouette(kind: spec.animationKind, spec: spec, in: &context, size: size)
+                        }
+                        .opacity(0.42 * overlayAlpha)
+                    }
+                } else if spec.isAnimated && animate {
                     if needsStaticArchitectureLayer(spec.animationKind) {
                         Canvas { context, size in
                             drawStaticArchitectureLayer(kind: spec.animationKind, spec: spec, in: &context, size: size)
@@ -98,9 +116,84 @@ struct ThemeBackdropView: View {
                     .opacity(overlayAlpha)
                 }
             }
+
+            // Soft readability scrim during active gameplay so center playfield and HUD stay razor-sharp
+            if isGameplay && theme != .pureClassic {
+                gameplayReadabilityScrim(spec: spec)
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private func gameplayBaseLayer(spec: StackerThemeSpec) -> some View {
+        ZStack {
+            Color.black
+            if theme != .pureClassic {
+                LinearGradient(
+                    colors: [
+                        spec.bgTopColor.opacity(spec.isAnimated ? 0.34 : 0.62),
+                        Color.black.opacity(spec.isAnimated ? 0.85 : 0.90),
+                        spec.bgBottomColor.opacity(spec.isAnimated ? 0.38 : 0.66)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func gameplayReadabilityScrim(spec: StackerThemeSpec) -> some View {
+        ZStack {
+            // Keep top score + red ceiling line crisp and legible
+            LinearGradient(
+                colors: [Color.black.opacity(0.48), Color.black.opacity(0.14), Color.clear],
+                startPoint: .top,
+                endPoint: .center
+            )
+            // Keep central drop columns dark while letting outer framing glow softly
+            RadialGradient(
+                colors: [Color.black.opacity(spec.isAnimated ? 0.28 : 0.14), Color.clear],
+                center: .center,
+                startRadius: 20,
+                endRadius: 210
+            )
+            // Whisper-subtle inner side accent aura framing the board
+            HStack(spacing: 0) {
+                LinearGradient(
+                    colors: [spec.accentColor.opacity(0.10), Color.clear],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 16)
+                Spacer()
+                LinearGradient(
+                    colors: [Color.clear, spec.secondaryAccentColor.opacity(0.09)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 16)
+            }
+        }
+    }
+
+    private func needsGameplayStaticSilhouette(_ kind: ThemeAnimationKind) -> Bool {
+        kind == .spaceOdyssey || kind == .midnightCity || kind == .cyberpunkCity
+    }
+
+    private func drawGameplaySilhouette(kind: ThemeAnimationKind, spec: StackerThemeSpec, in context: inout GraphicsContext, size: CGSize) {
+        switch kind {
+        case .spaceOdyssey:
+            drawSpaceOdysseyForeground(in: &context, size: size, time: 0.0, accent: spec.accentColor, secondary: spec.secondaryAccentColor, includeDynamicStreaks: false)
+        case .midnightCity:
+            drawMidnightCityStaticTowers(in: &context, size: size, accent: spec.accentColor, secondary: spec.secondaryAccentColor)
+        case .cyberpunkCity:
+            drawCyberpunkStaticTowers(in: &context, size: size, accent: spec.accentColor, secondary: spec.secondaryAccentColor)
+        default:
+            break
+        }
     }
 
     private func needsStaticArchitectureLayer(_ kind: ThemeAnimationKind) -> Bool {
@@ -230,12 +323,12 @@ struct ThemeBackdropView: View {
         }
     }
 
-    private func drawSpaceOdysseyForeground(in context: inout GraphicsContext, size: CGSize, time t: Double, accent: Color, secondary: Color) {
+    private func drawSpaceOdysseyForeground(in context: inout GraphicsContext, size: CGSize, time t: Double, accent: Color, secondary: Color, includeDynamicStreaks: Bool = true) {
         let w = size.width
         let h = size.height
 
-        // Diagonal shooting meteors on main canvas
-        if w > 80 {
+        // Diagonal shooting meteors on main canvas (omitted during active gameplay to avoid distraction)
+        if includeDynamicStreaks && w > 80 {
             for m in 0..<2 {
                 let period = 4.0 + Double(m) * 2.4
                 let phase = (t + Double(m) * 2.1).truncatingRemainder(dividingBy: period) / period
@@ -281,7 +374,7 @@ struct ThemeBackdropView: View {
             layer.stroke(backRing, with: .color(secondary.opacity(0.36)), lineWidth: w > 80 ? 2.6 : 1.2)
         }
 
-        if w > 80 {
+        if includeDynamicStreaks && w > 80 {
             let moonAngle = t * 0.55
             if sin(moonAngle) > -0.65 {
                 let mx = px + cos(moonAngle) * (pr * 2.25)

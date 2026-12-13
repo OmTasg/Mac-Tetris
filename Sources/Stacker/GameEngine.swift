@@ -10,7 +10,8 @@ enum ModalSheetTab: String, CaseIterable {
 }
 
 enum ThemePreviewSurface: String, CaseIterable {
-    case studyLock = "Study Lock"
+    case gameplay = "Play"
+    case studyLock = "Lock"
     case menu = "Menus"
     case paused = "Pause"
     case gameOver = "Game Over"

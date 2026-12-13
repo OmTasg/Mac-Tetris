@@ -442,13 +442,21 @@ final class ThemeMetalNSView: MTKView, MTKViewDelegate {
     var externalPaused: Bool = false {
         didSet { updatePauseState() }
     }
+    var preferredFPS: Int = 24 {
+        didSet {
+            if preferredFramesPerSecond != preferredFPS {
+                preferredFramesPerSecond = preferredFPS
+            }
+        }
+    }
     private let startTimestamp = ProcessInfo.processInfo.systemUptime
     private var occlusionObserver: NSObjectProtocol?
 
-    init(modeIndex: Int32, intensity: Float, overlayAlpha: Float) {
+    init(modeIndex: Int32, intensity: Float, overlayAlpha: Float, preferredFPS: Int = 24) {
         self.modeIndex = modeIndex
         self.intensity = intensity
         self.overlayAlpha = overlayAlpha
+        self.preferredFPS = preferredFPS
         super.init(frame: .zero, device: MetalShaderPipeline.shared.device)
         self.wantsLayer = true
         self.layer?.isOpaque = false
@@ -461,7 +469,7 @@ final class ThemeMetalNSView: MTKView, MTKViewDelegate {
         self.colorPixelFormat = .bgra8Unorm
         self.depthStencilPixelFormat = .invalid
         self.autoResizeDrawable = false
-        self.preferredFramesPerSecond = 24
+        self.preferredFramesPerSecond = preferredFPS
         self.isPaused = true
         self.enableSetNeedsDisplay = false
         self.framebufferOnly = true
@@ -572,10 +580,11 @@ struct MetalThemeShaderView: NSViewRepresentable {
     let modeIndex: Int32
     var intensity: Float = 0.74
     var overlayAlpha: Float = 1.0
+    var preferredFPS: Int = 24
     var paused: Bool = false
 
     func makeNSView(context: Context) -> ThemeMetalNSView {
-        let v = ThemeMetalNSView(modeIndex: modeIndex, intensity: intensity, overlayAlpha: overlayAlpha)
+        let v = ThemeMetalNSView(modeIndex: modeIndex, intensity: intensity, overlayAlpha: overlayAlpha, preferredFPS: preferredFPS)
         v.externalPaused = paused
         return v
     }
@@ -584,6 +593,7 @@ struct MetalThemeShaderView: NSViewRepresentable {
         nsView.modeIndex = modeIndex
         nsView.intensity = intensity
         nsView.overlayAlpha = overlayAlpha
+        nsView.preferredFPS = preferredFPS
         nsView.externalPaused = paused
     }
 }
