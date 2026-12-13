@@ -37,8 +37,8 @@ struct GameView: View {
                             ThemeBackdropView(
                                 theme: activeTheme,
                                 animate: true,
-                                intensity: 0.33,
-                                overlayAlpha: 0.72,
+                                intensity: 0.46,
+                                overlayAlpha: 0.78,
                                 style: .subtleGameplay,
                                 pauseAnimations: isArenaCovered
                             )
@@ -641,8 +641,8 @@ struct ThemePreviewOverlayView: View {
                 ThemeBackdropView(
                     theme: theme,
                     animate: true,
-                    intensity: 0.33,
-                    overlayAlpha: 0.72,
+                    intensity: 0.46,
+                    overlayAlpha: 0.78,
                     style: .subtleGameplay,
                     pauseAnimations: !isLivePlay
                 )

@@ -60,24 +60,24 @@ struct ThemeBackdropView: View {
 
             if theme != .pureClassic && !useMetal {
                 RadialGradient(
-                    colors: [spec.accentColor.opacity((isGameplay ? 0.13 : 0.16) * overlayAlpha), Color.clear],
+                    colors: [spec.accentColor.opacity((isGameplay ? 0.22 : 0.16) * overlayAlpha), Color.clear],
                     center: .topTrailing,
                     startRadius: 8,
-                    endRadius: isGameplay ? 210 : 240
+                    endRadius: isGameplay ? 230 : 240
                 )
                 RadialGradient(
-                    colors: [spec.secondaryAccentColor.opacity((isGameplay ? 0.10 : 0.13) * overlayAlpha), Color.clear],
+                    colors: [spec.secondaryAccentColor.opacity((isGameplay ? 0.18 : 0.13) * overlayAlpha), Color.clear],
                     center: .bottomLeading,
                     startRadius: 6,
-                    endRadius: isGameplay ? 200 : 230
+                    endRadius: isGameplay ? 220 : 230
                 )
             }
 
             if useMetal {
                 MetalThemeShaderView(
                     modeIndex: spec.animationKind.metalModeIndex,
-                    intensity: Float(isGameplay ? min(intensity, 0.33) : intensity),
-                    overlayAlpha: Float(isGameplay ? min(overlayAlpha, 0.72) : overlayAlpha),
+                    intensity: Float(isGameplay ? min(intensity, 0.48) : intensity),
+                    overlayAlpha: Float(isGameplay ? min(overlayAlpha, 0.78) : overlayAlpha),
                     preferredFPS: isGameplay ? 15 : 24,
                     paused: !shouldAnimate
                 )
@@ -90,7 +90,7 @@ struct ThemeBackdropView: View {
                         Canvas { context, size in
                             drawGameplaySilhouette(kind: spec.animationKind, spec: spec, in: &context, size: size)
                         }
-                        .opacity(0.42 * overlayAlpha)
+                        .opacity(0.62 * overlayAlpha)
                     }
                 } else if spec.isAnimated && animate {
                     if needsStaticArchitectureLayer(spec.animationKind) {
@@ -133,9 +133,9 @@ struct ThemeBackdropView: View {
             if theme != .pureClassic {
                 LinearGradient(
                     colors: [
-                        spec.bgTopColor.opacity(spec.isAnimated ? 0.34 : 0.62),
-                        Color.black.opacity(spec.isAnimated ? 0.85 : 0.90),
-                        spec.bgBottomColor.opacity(spec.isAnimated ? 0.38 : 0.66)
+                        spec.bgTopColor.opacity(spec.isAnimated ? 0.45 : 0.82),
+                        Color.black.opacity(spec.isAnimated ? 0.72 : 0.82),
+                        spec.bgBottomColor.opacity(spec.isAnimated ? 0.50 : 0.85)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -147,34 +147,34 @@ struct ThemeBackdropView: View {
     @ViewBuilder
     private func gameplayReadabilityScrim(spec: StackerThemeSpec) -> some View {
         ZStack {
-            // Keep top score + red ceiling line crisp and legible
+            // Keep top score + red ceiling line crisp without crushing the rest of the board
             LinearGradient(
-                colors: [Color.black.opacity(0.48), Color.black.opacity(0.14), Color.clear],
+                colors: [Color.black.opacity(0.28), Color.black.opacity(0.06), Color.clear],
                 startPoint: .top,
                 endPoint: .center
             )
-            // Keep central drop columns dark while letting outer framing glow softly
+            // Gentle center vignette so falling neon blocks pop while outer edges stay vivid
             RadialGradient(
-                colors: [Color.black.opacity(spec.isAnimated ? 0.28 : 0.14), Color.clear],
+                colors: [Color.black.opacity(spec.isAnimated ? 0.14 : 0.08), Color.clear],
                 center: .center,
-                startRadius: 20,
-                endRadius: 210
+                startRadius: 24,
+                endRadius: 215
             )
-            // Whisper-subtle inner side accent aura framing the board
+            // Subtle inner side accent aura framing the board
             HStack(spacing: 0) {
                 LinearGradient(
-                    colors: [spec.accentColor.opacity(0.10), Color.clear],
+                    colors: [spec.accentColor.opacity(0.15), Color.clear],
                     startPoint: .leading,
                     endPoint: .trailing
                 )
-                .frame(width: 16)
+                .frame(width: 18)
                 Spacer()
                 LinearGradient(
-                    colors: [Color.clear, spec.secondaryAccentColor.opacity(0.09)],
+                    colors: [Color.clear, spec.secondaryAccentColor.opacity(0.14)],
                     startPoint: .leading,
                     endPoint: .trailing
                 )
-                .frame(width: 16)
+                .frame(width: 18)
             }
         }
     }
