@@ -328,8 +328,8 @@ enum BotSolver {
         }
 
         // 3rd-ply Expectimax Survival Verification across all 7 random future piece types
-        // Ensures even tall 7-9 row multi-Tetris builds never trap us on any upcoming piece
-        let needsDeepCheck = maxH0 >= 8 || holes0 > 0 || topSurvivalPool.contains(where: { $0.maxHAfter2 >= 9 || $0.holesAfter2 > 0 })
+        // Ensures multi-Tetris builds never trap us on any upcoming piece
+        let needsDeepCheck = maxH0 >= 6 || holes0 > 0 || topSurvivalPool.contains(where: { $0.maxHAfter2 >= 8 || $0.holesAfter2 > 0 })
         if needsDeepCheck && topSurvivalPool.count > 1 {
             topSurvivalPool.sort { $0.score2 > $1.score2 }
             let poolLimit = min(6, topSurvivalPool.count)
@@ -450,17 +450,17 @@ enum BotSolver {
             }
         }
 
-        // Build clean single-column Tetris well on col 9 or col 0 up to stack height 9 when zero holes
+        // Build clean single-column Tetris well on col 9 or col 0 up to stack height 7 when zero holes
         let maxH = SolverBitBoard.rows - highestOccupiedRow
         var bestEdgeWellDepth = 0
         var bestEdgeWellCol = -1
-        if maxH <= 9 && holes == 0 {
+        if maxH <= 7 && holes == 0 {
             let d9 = heights[8] - heights[9]
             let d0 = heights[1] - heights[0]
-            if d9 >= d0 && d9 > 0 && d9 <= 8 && heights[9] <= 2 {
+            if d9 >= d0 && d9 > 0 && d9 <= 6 && heights[9] <= 2 {
                 bestEdgeWellDepth = d9
                 bestEdgeWellCol = 9
-            } else if d0 > 0 && d0 <= 8 && heights[0] <= 2 {
+            } else if d0 > 0 && d0 <= 6 && heights[0] <= 2 {
                 bestEdgeWellDepth = d0
                 bestEdgeWellCol = 0
             }
@@ -484,54 +484,54 @@ enum BotSolver {
             bumpiness += abs(heights[c] - heights[c + 1])
         }
 
-        // Allow clean 5-9 row builds for back-to-back Tetrises, then enforce strong safety curve above row 9
+        // Balanced safety curve: comfortably build 4-7 rows for Tetrises, firmly downstack above row 7
         var heightPenalty = 0.0
-        if maxH >= 10 {
-            let over = Double(maxH - 9)
-            heightPenalty = over * over * (maxH >= 12 ? 52.0 : 26.0)
+        if maxH >= 8 {
+            let over = Double(maxH - 7)
+            heightPenalty = over * over * (maxH >= 11 ? 55.0 : 24.0)
         }
-        if maxH >= 13 {
-            heightPenalty += Double(maxH - 12) * 420.0
+        if maxH >= 12 {
+            heightPenalty += Double(maxH - 11) * 450.0
         }
 
         var wellBonus = 0.0
         if bestEdgeWellCol != -1 && holes == 0 {
-            wellBonus = Double(min(bestEdgeWellDepth, 8)) * 14.0
+            wellBonus = Double(min(bestEdgeWellDepth, 6)) * 11.5
         }
 
-        let landingWeight = (holes == 0 && maxH <= 8) ? 1.9 : 4.5
+        let landingWeight = (holes == 0 && maxH <= 7) ? 2.5 : 4.8
 
         holesOut = holes
         return
             -landingWeight * landingHeight
-            - 3.2 * Double(rowTrans)
-            - 9.6 * Double(colTrans)
-            - 98.0 * Double(holes)
-            - 15.0 * Double(blockades)
-            - 5.5 * Double(wellSums)
-            - 2.6 * Double(bumpiness)
+            - 3.3 * Double(rowTrans)
+            - 9.8 * Double(colTrans)
+            - 102.0 * Double(holes)
+            - 16.0 * Double(blockades)
+            - 5.8 * Double(wellSums)
+            - 2.7 * Double(bumpiness)
             - heightPenalty
             + wellBonus
     }
 
     private static func clearBonus(_ cleared: Int, maxH: Int, holesBefore: Int, holesAfter: Int, erodedCells: Int) -> Double {
         let fixedHoleBonus = Double(max(0, holesBefore - holesAfter)) * 55.0
-        if maxH <= 8 && holesAfter == 0 && holesBefore == 0 {
-            // Clean build zone: strongly favor 4-line Tetrises (and Triples) instead of skimming small singles/doubles
+        if maxH <= 7 && holesAfter == 0 && holesBefore == 0 {
+            // Clean build zone: strongly favor 4-line Tetrises & Triples while allowing clean Doubles if needed
             switch cleared {
-            case 4: return 680.0 + Double(erodedCells) * 4.0 + fixedHoleBonus
-            case 3: return 170.0 + Double(erodedCells) * 3.0 + fixedHoleBonus
-            case 2: return -12.0 + fixedHoleBonus
-            case 1: return -48.0 + fixedHoleBonus
+            case 4: return 620.0 + Double(erodedCells) * 4.0 + fixedHoleBonus
+            case 3: return 195.0 + Double(erodedCells) * 3.0 + fixedHoleBonus
+            case 2: return 12.0 + Double(erodedCells) * 2.5 + fixedHoleBonus
+            case 1: return -24.0 + fixedHoleBonus
             default: return 0.0
             }
         } else {
-            // Elevated (maxH >= 9) or hole-repair state: prioritize safe downstacking and clearing holes
+            // Elevated (maxH >= 8) or hole-repair state: prioritize safe downstacking and clearing holes
             switch cleared {
-            case 4: return 680.0 + Double(erodedCells) * 4.0 + fixedHoleBonus
-            case 3: return 245.0 + Double(erodedCells) * 3.2 + fixedHoleBonus
-            case 2: return 115.0 + Double(erodedCells) * 2.8 + fixedHoleBonus
-            case 1: return 48.0 + Double(erodedCells) * 2.2 + fixedHoleBonus
+            case 4: return 640.0 + Double(erodedCells) * 4.0 + fixedHoleBonus
+            case 3: return 255.0 + Double(erodedCells) * 3.2 + fixedHoleBonus
+            case 2: return 125.0 + Double(erodedCells) * 2.8 + fixedHoleBonus
+            case 1: return 54.0 + Double(erodedCells) * 2.2 + fixedHoleBonus
             default: return 0.0
             }
         }

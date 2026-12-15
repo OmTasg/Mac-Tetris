@@ -261,10 +261,10 @@ final class ShowcaseController {
                 reaction += Int.random(in: 6...13)
             }
             if !placement.safeAtNextRow {
-                reaction = min(reaction, 7)
-            }
-            if dropDist <= 4 {
                 reaction = min(reaction, 5)
+            }
+            if engine.isStackInDangerZone || dropDist <= 5 {
+                reaction = min(reaction, 4)
             }
         }
 
