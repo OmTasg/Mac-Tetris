@@ -360,6 +360,11 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
             // While showcase auto-play is active, swallow manual movement inputs so pretending to play doesn't disrupt it
             if self.engine.isShowcaseActive {
                 switch event.keyCode {
+                case 18: // '1': Step AI speed down (Level 3 -> 2 -> 1) without ending showcase mode
+                    if isDown && !event.isARepeat && !self.engine.showHistory {
+                        self.engine.stepShowcaseSpeedDown()
+                    }
+                    return nil
                 case 53: // Escape: safely restore real state and hide panel
                     if isDown {
                         self.hidePanel()

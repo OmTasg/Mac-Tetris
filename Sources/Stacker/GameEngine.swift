@@ -152,6 +152,21 @@ final class GameEngine: ObservableObject {
         }
     }
 
+    func stepShowcaseSpeedDown() {
+        guard isShowcaseActive, !StudyLockManager.shared.isLocked, !showHistory else { return }
+        switch showcaseSpeedMode {
+        case .ludicrous:
+            showcaseSpeedMode = .fast
+            showcaseController.updateSpeedMode(.fast, engine: self)
+        case .fast:
+            showcaseSpeedMode = .normal
+            showcaseController.updateSpeedMode(.normal, engine: self)
+        case .normal:
+            // Stay at Level 1 without ending Showcase Mode
+            break
+        }
+    }
+
     private func startShowcaseMode() {
         guard !isShowcaseActive else { return }
         flushActiveTime(persist: true)

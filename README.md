@@ -23,7 +23,7 @@ A native macOS menu bar puzzle app built in Swift & SwiftUI — floating cleanly
   - Enforces strict cooldowns (`3–4` pieces after skipping), disables modal `✕` dismissal during an active nudge, and requires explicit two-tap skip confirmation alongside escalating accountability warnings on repeat skips.
 
 - **Stealth Showcase Autopilot Mode**:
-  - Cycle silently through **3 Speed Levels** or off with **`` ` ``** (Backtick / Tilde) — **Level 1** (~1.5 PPS natural human pace) → **Level 2** (~5 PPS pro speed) → **Level 3** (absurdly fast **60 PPS**, 1 piece per frame) → **Off**, with zero UI badges or on-screen indicators.
+  - Cycle silently through **3 Speed Levels** or off with **`` ` ``** (Backtick / Tilde) — **Level 1** (~1.5 PPS natural human pace) → **Level 2** (~2.8 PPS pro speed) → **Level 3** (~7.5 PPS fast overdrive) → **Off**, or press **`1`** while active to step speed **down** (`3 → 2 → 1`) without turning it off — with zero UI badges or on-screen indicators.
   - Powered by a 2-ply + 3rd-piece expectimax survival solver with full BFS reachability (including wall-kicks and overhang tucks), dynamic downstacking, and near-zero death risk.
   - Absorbs manual gameplay keys while active so tapping along does not interfere, and immediately restores your exact pre-showcase human score, high score, board, piece bag, and timer when toggled off — with zero pollution to saved scores or analytics.
 
@@ -52,7 +52,7 @@ A native macOS menu bar puzzle app built in Swift & SwiftUI — floating cleanly
 | **Pause / Resume** | `P` | Click `❚❚` / `▶`, canvas click, or press any movement key / `Spacebar` |
 | **Restart (After Game Over)** | `Spacebar` | `R` or click Game Over screen (`⌘R` intentionally disabled mid-run) |
 | **Toggle Break Guard** | `N` | Footer `🔔` / `Break ON` pill or right-click menu bar icon |
-| **Toggle Showcase Mode** | `` ` `` (Backtick) | `~` (Restores exact real score & board when turned off) |
+| **Toggle Showcase Mode** | `` ` `` (Backtick) | `~` (Cycles Speed 1→2→3→Off; press `1` to step down 3→2→1) |
 | **Opacity Down / Up** | `[` / `]` | `-` / `=` (`5%` steps) or click footer `%` pill |
 | **Hide Popup Window** | `Escape` (Global) / `⌘W` | Header `✕` button, click outside window, or menu bar icon |
 | **Quit App** | `⌘Q` | Right-click Menu Bar icon → Quit |
