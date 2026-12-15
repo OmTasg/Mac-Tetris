@@ -23,8 +23,8 @@ A native macOS menu bar puzzle app built in Swift & SwiftUI — floating cleanly
   - Enforces strict cooldowns (`3–4` pieces after skipping), disables modal `✕` dismissal during an active nudge, and requires explicit two-tap skip confirmation alongside escalating accountability warnings on repeat skips.
 
 - **Stealth Showcase Autopilot Mode**:
-  - Toggle silently on or off anytime with **`` ` ``** (Backtick / Tilde) — zero UI badges or on-screen indicators so it looks indistinguishable from live manual play.
-  - Runs a 2-ply lookahead bitboard solver with full BFS reachability (including wall-kicks and overhang tucks) paced at a natural ~1.5 pieces/second with human-like reaction jitter, overlapped rotations/glides, visual-check soft drops, and rare 1-cell overshoot corrections.
+  - Cycle silently through **3 Speed Levels** or off with **`` ` ``** (Backtick / Tilde) — **Level 1** (~1.5 PPS natural human pace) → **Level 2** (~5 PPS pro speed) → **Level 3** (absurdly fast **60 PPS**, 1 piece per frame) → **Off**, with zero UI badges or on-screen indicators.
+  - Powered by a 2-ply + 3rd-piece expectimax survival solver with full BFS reachability (including wall-kicks and overhang tucks), dynamic downstacking, and near-zero death risk.
   - Absorbs manual gameplay keys while active so tapping along does not interfere, and immediately restores your exact pre-showcase human score, high score, board, piece bag, and timer when toggled off — with zero pollution to saved scores or analytics.
 
 - **Tuned Controls, Survival Rules & Anti-Drought 7-Bag**:

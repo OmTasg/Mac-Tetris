@@ -236,11 +236,24 @@ enum BotSolver {
         _ = evaluateHealth(board, landingHeight: 0, holesOut: &holes0)
         let maxH0 = maxHeight(board)
 
+        var best3PlyMove: BotPlacement?
+        var best3PlyScore = -Double.infinity
+
         var best2PlyMove: BotPlacement?
         var best2PlyScore = -Double.infinity
 
         var best1PlyMove: BotPlacement?
         var best1PlyScore = -Double.infinity
+
+        struct TwoPlyCandidate {
+            let placement: BotPlacement
+            let boardAfter2: SolverBitBoard
+            let score2: Double
+            let maxHAfter2: Int
+            let holesAfter2: Int
+        }
+        var topSurvivalPool: [TwoPlyCandidate] = []
+        topSurvivalPool.reserveCapacity(candidates.count)
 
         for candidate in candidates {
             var b1 = board
@@ -270,6 +283,9 @@ enum BotSolver {
 
             let maxH1 = maxHeight(b1)
             var bestP2 = -Double.infinity
+            var bestB2: SolverBitBoard?
+            var bestH2 = 0
+            var bestHoles2 = 0
 
             for p2 in p2List {
                 var b2 = b1
@@ -289,19 +305,85 @@ enum BotSolver {
                 let s2 = h2 + c2 * 0.92
                 if s2 > bestP2 {
                     bestP2 = s2
+                    bestB2 = b2
+                    bestH2 = maxHeight(b2)
+                    bestHoles2 = holes2
                 }
             }
 
-            if bestP2 > -Double.infinity {
+            if bestP2 > -Double.infinity, let finalB2 = bestB2 {
                 let total = c1 + 0.18 * h1 + bestP2
                 if total > best2PlyScore {
                     best2PlyScore = total
                     best2PlyMove = candidate
                 }
+                topSurvivalPool.append(TwoPlyCandidate(
+                    placement: candidate,
+                    boardAfter2: finalB2,
+                    score2: total,
+                    maxHAfter2: bestH2,
+                    holesAfter2: bestHoles2
+                ))
             }
         }
 
-        return best2PlyMove ?? best1PlyMove ?? candidates.first
+        // 3rd-ply Expectimax Survival Verification across all 7 random future piece types
+        // Whenever the board is elevated, has holes, or multiple close candidates exist, ensure zero future piece can trap us
+        let needsDeepCheck = maxH0 >= 7 || holes0 > 0 || topSurvivalPool.contains(where: { $0.maxHAfter2 >= 8 || $0.holesAfter2 > 0 })
+        if needsDeepCheck && topSurvivalPool.count > 1 {
+            topSurvivalPool.sort { $0.score2 > $1.score2 }
+            let poolLimit = min(6, topSurvivalPool.count)
+
+            for idx in 0..<poolLimit {
+                let item = topSurvivalPool[idx]
+                var worstPiece3 = Double.infinity
+                var sumPiece3 = 0.0
+                var deadPieces = 0
+
+                for thirdType in TetrominoType.allCases {
+                    let p3List = findDirectPlacements(board: item.boardAfter2, piece: thirdType)
+                    var bestP3 = -Double.infinity
+                    for p3 in p3List {
+                        var b3 = item.boardAfter2
+                        let mask3 = allSolverMasks[thirdType.rawValue][p3.rot]
+                        let res3 = b3.place(mask3, x: p3.x, y: p3.y)
+                        if res3.hitCeiling { continue }
+
+                        var holes3 = 0
+                        let h3 = evaluateHealth(b3, landingHeight: res3.landingHeight, holesOut: &holes3)
+                        let c3 = clearBonus(
+                            res3.cleared,
+                            maxH: item.maxHAfter2,
+                            holesBefore: item.holesAfter2,
+                            holesAfter: holes3,
+                            erodedCells: res3.erodedCells
+                        )
+                        let s3 = h3 + c3 * 0.75
+                        if s3 > bestP3 {
+                            bestP3 = s3
+                        }
+                    }
+
+                    if bestP3 == -Double.infinity {
+                        deadPieces += 1
+                        worstPiece3 = min(worstPiece3, -50_000.0)
+                        sumPiece3 += -50_000.0
+                    } else {
+                        worstPiece3 = min(worstPiece3, bestP3)
+                        sumPiece3 += bestP3
+                    }
+                }
+
+                let meanPiece3 = sumPiece3 / Double(TetrominoType.allCases.count)
+                let survivalScore = item.score2 * 0.55 + (0.48 * worstPiece3 + 0.52 * meanPiece3) * 0.45 - Double(deadPieces) * 25_000.0
+                if survivalScore > best3PlyScore {
+                    best3PlyScore = survivalScore
+                    best3PlyMove = item.placement
+                }
+            }
+        }
+
+        return best3PlyMove ?? best2PlyMove ?? best1PlyMove ?? candidates.first
     }
 
     private static func maxHeight(_ b: SolverBitBoard) -> Int {
@@ -368,16 +450,17 @@ enum BotSolver {
             }
         }
 
-        // Preserve clean single-column Tetris well on col 9 or col 0 when stack height is low & clean
+        // Preserve clean single-column Tetris well on col 9 or col 0 ONLY when stack is low & zero holes
+        let maxH = SolverBitBoard.rows - highestOccupiedRow
         var bestEdgeWellDepth = 0
         var bestEdgeWellCol = -1
-        if highestOccupiedRow >= 9 && holes == 0 {
+        if maxH <= 6 && holes == 0 {
             let d9 = heights[8] - heights[9]
             let d0 = heights[1] - heights[0]
-            if d9 >= d0 && d9 > 0 && heights[9] <= 2 {
+            if d9 >= d0 && d9 > 0 && d9 <= 4 && heights[9] <= 1 {
                 bestEdgeWellDepth = d9
                 bestEdgeWellCol = 9
-            } else if d0 > 0 && heights[0] <= 2 {
+            } else if d0 > 0 && d0 <= 4 && heights[0] <= 1 {
                 bestEdgeWellDepth = d0
                 bestEdgeWellCol = 0
             }
@@ -393,7 +476,6 @@ enum BotSolver {
             }
         }
 
-        let maxH = SolverBitBoard.rows - highestOccupiedRow
         var bumpiness = 0
         for c in 0..<(SolverBitBoard.cols - 1) {
             if (bestEdgeWellCol == 9 && c == 8) || (bestEdgeWellCol == 0 && c == 0) {
@@ -402,48 +484,51 @@ enum BotSolver {
             bumpiness += abs(heights[c] - heights[c + 1])
         }
 
+        // Aggressive height safety curve so the solver never flirts with the ceiling
         var heightPenalty = 0.0
-        if maxH >= 9 {
-            let over = Double(maxH - 8)
-            heightPenalty = over * over * 22.0
-        } else if bestEdgeWellCol == -1 && maxH >= 6 {
-            heightPenalty = Double(maxH - 5) * 4.5
+        if maxH >= 7 {
+            let over = Double(maxH - 6)
+            heightPenalty = over * over * (maxH >= 11 ? 45.0 : 20.0)
+        }
+        if maxH >= 13 {
+            heightPenalty += Double(maxH - 12) * 350.0
         }
 
         var wellBonus = 0.0
         if bestEdgeWellCol != -1 && holes == 0 {
-            wellBonus = Double(min(bestEdgeWellDepth, 5)) * 10.5
+            wellBonus = Double(min(bestEdgeWellDepth, 4)) * 9.0
         }
 
         holesOut = holes
         return
-            -3.0 * landingHeight
-            - 3.1 * Double(rowTrans)
-            - 9.2 * Double(colTrans)
-            - 38.0 * Double(holes)
-            - 4.4 * Double(blockades)
-            - 3.8 * Double(wellSums)
-            - 2.2 * Double(bumpiness)
+            -4.2 * landingHeight
+            - 3.4 * Double(rowTrans)
+            - 9.8 * Double(colTrans)
+            - 95.0 * Double(holes)
+            - 14.0 * Double(blockades)
+            - 5.5 * Double(wellSums)
+            - 2.6 * Double(bumpiness)
             - heightPenalty
             + wellBonus
     }
 
     private static func clearBonus(_ cleared: Int, maxH: Int, holesBefore: Int, holesAfter: Int, erodedCells: Int) -> Double {
-        let fixedHoleBonus = Double(max(0, holesBefore - holesAfter)) * 22.0
-        if maxH <= 8 && holesAfter == 0 {
+        let fixedHoleBonus = Double(max(0, holesBefore - holesAfter)) * 45.0
+        if maxH <= 6 && holesAfter == 0 && holesBefore == 0 {
             switch cleared {
-            case 4: return 450.0 + Double(erodedCells) * 3.5 + fixedHoleBonus
-            case 3: return 195.0 + Double(erodedCells) * 3.0 + fixedHoleBonus
-            case 2: return 55.0 + Double(erodedCells) * 2.5 + fixedHoleBonus
-            case 1: return (fixedHoleBonus > 0 ? 15.0 : -18.0) + fixedHoleBonus
+            case 4: return 430.0 + Double(erodedCells) * 3.5 + fixedHoleBonus
+            case 3: return 185.0 + Double(erodedCells) * 3.0 + fixedHoleBonus
+            case 2: return 52.0 + Double(erodedCells) * 2.5 + fixedHoleBonus
+            case 1: return -8.0 + fixedHoleBonus
             default: return 0.0
             }
         } else {
+            // Elevated or hole-repair state: prioritize downstacking and clearing lines
             switch cleared {
-            case 4: return 430.0 + Double(erodedCells) * 3.5 + fixedHoleBonus
-            case 3: return 195.0 + Double(erodedCells) * 3.2 + fixedHoleBonus
-            case 2: return 78.0 + Double(erodedCells) * 2.8 + fixedHoleBonus
-            case 1: return 26.0 + Double(erodedCells) * 2.0 + fixedHoleBonus
+            case 4: return 440.0 + Double(erodedCells) * 3.5 + fixedHoleBonus
+            case 3: return 215.0 + Double(erodedCells) * 3.2 + fixedHoleBonus
+            case 2: return 95.0 + Double(erodedCells) * 2.8 + fixedHoleBonus
+            case 1: return 38.0 + Double(erodedCells) * 2.2 + fixedHoleBonus
             default: return 0.0
             }
         }
@@ -656,8 +741,8 @@ enum BotSolver {
             let minX = -mask.minC
             let maxX = (SolverBitBoard.cols - 1) - mask.maxC
             if minX <= maxX {
-                for x in minX...maxX where board.canPlace(mask, x: x, y: max(sy, 0)) {
-                    results.append((x, board.dropY(mask, x: x, startY: max(sy, 0)), rot))
+                for x in minX...maxX where board.canPlace(mask, x: x, y: sy) {
+                    results.append((x, board.dropY(mask, x: x, startY: sy), rot))
                 }
             }
         }

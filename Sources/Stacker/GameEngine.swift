@@ -58,6 +58,7 @@ final class GameEngine: ObservableObject {
 
     // Showcase auto-play controller (kept completely off-UI so the board looks indistinguishable from manual play)
     private(set) var isShowcaseActive: Bool = false
+    private(set) var showcaseSpeedMode: ShowcaseSpeedMode = .normal
     private(set) var pieceSpawnCounter: Int = 0
     private let showcaseController = ShowcaseController()
 
@@ -135,10 +136,19 @@ final class GameEngine: ObservableObject {
     // MARK: - Showcase Auto-Play Mode Lifecycle
     func toggleShowcaseMode() {
         guard !StudyLockManager.shared.isLocked && !showHistory else { return }
-        if isShowcaseActive {
-            endShowcaseModeIfNeeded()
-        } else {
+        if !isShowcaseActive {
             startShowcaseMode()
+        } else {
+            switch showcaseSpeedMode {
+            case .normal:
+                showcaseSpeedMode = .fast
+                showcaseController.updateSpeedMode(.fast, engine: self)
+            case .fast:
+                showcaseSpeedMode = .ludicrous
+                showcaseController.updateSpeedMode(.ludicrous, engine: self)
+            case .ludicrous:
+                endShowcaseModeIfNeeded()
+            }
         }
     }
 
@@ -148,6 +158,8 @@ final class GameEngine: ObservableObject {
         resetHoldInputs()
 
         showcaseController.captureSnapshot(from: self, bagSnapshot: bag.captureSnapshot())
+        showcaseSpeedMode = .normal
+        showcaseController.updateSpeedMode(.normal, engine: self)
         totalPlayTimeAccumulator = 0
         periodicSaveCounter = 0
         isShowcaseActive = true
@@ -163,6 +175,7 @@ final class GameEngine: ObservableObject {
     func endShowcaseModeIfNeeded() {
         guard isShowcaseActive else { return }
         isShowcaseActive = false
+        showcaseSpeedMode = .normal
         stopLoop()
         resetHoldInputs()
         totalPlayTimeAccumulator = 0

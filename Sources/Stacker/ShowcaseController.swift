@@ -1,5 +1,11 @@
 import Foundation
 
+enum ShowcaseSpeedMode: Int, CaseIterable {
+    case normal = 1     // Level 1: Natural human pace (~1.5 PPS)
+    case fast = 2       // Level 2: Brisk pro pace (~5 PPS)
+    case ludicrous = 3  // Level 3: Absurdly fast (1 full piece per frame / 60 PPS)
+}
+
 struct HumanSnapshot {
     let arena: [[Int]]
     let gridX: Int
@@ -60,6 +66,7 @@ final class ShowcaseController {
     }
 
     private(set) var snapshot: HumanSnapshot?
+    var speedMode: ShowcaseSpeedMode = .normal
     private var activePlan: PiecePlan?
     private var lastMoveDir: Int = 0
     private var flowStreak: Int = 0
@@ -97,8 +104,19 @@ final class ShowcaseController {
         flowStreak = 0
     }
 
+    func updateSpeedMode(_ mode: ShowcaseSpeedMode, engine: GameEngine) {
+        speedMode = mode
+        activePlan = nil
+        engine.resetHoldInputs()
+    }
+
     func beforePhysicsTick(engine: GameEngine) {
         guard !engine.isDead && !engine.isPaused && !engine.isSpawning else { return }
+
+        if speedMode == .ludicrous {
+            stepLudicrous(engine: engine)
+            return
+        }
 
         // If a brand-new piece spawned (or plan invalidated), plan cleanly from live coordinates
         if activePlan == nil || activePlan?.spawnID != engine.pieceSpawnCounter {
@@ -166,6 +184,75 @@ final class ShowcaseController {
         }
     }
 
+    private func stepLudicrous(engine: GameEngine) {
+        engine.resetHoldInputs()
+        activePlan = nil
+        let startSpawnID = engine.pieceSpawnCounter
+
+        guard let placement = BotSolver.findBestMove(
+            arena: engine.arena,
+            pieceIndex: engine.currentShapeIndex,
+            gridX: engine.gridX,
+            gridY: engine.gridY,
+            rotation: engine.currentRotation,
+            nextPieceIndex: engine.nextShapeIndex
+        ), let piece = TetrominoType(rawValue: engine.currentShapeIndex) else {
+            return
+        }
+
+        if placement.isDirect {
+            let rotSeq = buildRotationSequence(
+                piece: piece,
+                currentRot: ((engine.currentRotation % 4) + 4) % 4,
+                targetRot: placement.targetRot
+            )
+            for dir in rotSeq {
+                engine.rotate(dir: dir)
+                if engine.pieceSpawnCounter != startSpawnID { return }
+            }
+
+            for _ in 0..<10 {
+                if engine.gridX == placement.targetX { break }
+                let prevX = engine.gridX
+                if placement.targetX < engine.gridX {
+                    engine.moveLeft()
+                } else {
+                    engine.moveRight()
+                }
+                if engine.pieceSpawnCounter != startSpawnID { return }
+                if engine.gridX == prevX { break }
+            }
+
+            if engine.pieceSpawnCounter == startSpawnID {
+                engine.hardDrop()
+            }
+        } else {
+            for wp in placement.waypoints {
+                switch wp.action {
+                case .down:
+                    if engine.canPlace(shape: engine.currentShape, atX: engine.gridX, atY: engine.gridY + 1) {
+                        engine.gridY += 1
+                        if engine.checkInstantLineClearOnRest() { return }
+                    }
+                case .left:
+                    engine.moveLeft()
+                case .right:
+                    engine.moveRight()
+                case .rotCW:
+                    engine.rotate(dir: 1)
+                case .rotCCW:
+                    engine.rotate(dir: -1)
+                case .none:
+                    break
+                }
+                if engine.pieceSpawnCounter != startSpawnID { return }
+            }
+            if engine.pieceSpawnCounter == startSpawnID {
+                engine.hardDrop()
+            }
+        }
+    }
+
     // MARK: - Plan Construction
     private func buildPlan(for engine: GameEngine) -> PiecePlan? {
         guard let placement = BotSolver.findBestMove(
@@ -181,6 +268,7 @@ final class ShowcaseController {
 
         guard let piece = TetrominoType(rawValue: engine.currentShapeIndex) else { return nil }
         let targetMatrix = piece.allRotationStates[placement.targetRot % 4]
+        let isFast = (speedMode == .fast)
 
         // Rhythm modulation: alternating brisk flow bursts vs measured human pacing
         if flowStreak <= 0 {
@@ -198,12 +286,13 @@ final class ShowcaseController {
             targetRot: placement.targetRot
         )
 
-        // Optional harmless 1-cell overshoot & correction (~6.5% when sliding far & safe)
+        // Optional harmless 1-cell overshoot & correction (Level 1 only)
         var aimX = placement.targetX
         var hasOvershoot = false
         let initialDX = placement.targetX - engine.gridX
         let dropDist = placement.targetY - engine.gridY
-        if placement.isDirect,
+        if !isFast,
+           placement.isDirect,
            abs(initialDX) >= 3,
            dropDist >= 8,
            !engine.isStackInDangerZone,
@@ -220,32 +309,34 @@ final class ShowcaseController {
         let absDX = abs(aimX - engine.gridX)
         let rotCount = rotQueue.count
 
-        // Reaction latency (realistic human visual read + Next-box recognition)
+        // Reaction latency (Level 1 realistic human vs Level 2 snappy pro)
         var reaction: Int
-        if absDX <= 1 && rotCount <= 1 {
-            reaction = Int.random(in: 9...14)
-        } else if rotCount == 2 || absDX >= 4 {
-            reaction = Int.random(in: 14...21)
+        if isFast {
+            reaction = (absDX <= 1 && rotCount <= 1) ? Int.random(in: 1...2) : Int.random(in: 2...4)
         } else {
-            reaction = Int.random(in: 12...17)
-        }
+            if absDX <= 1 && rotCount <= 1 {
+                reaction = Int.random(in: 9...14)
+            } else if rotCount == 2 || absDX >= 4 {
+                reaction = Int.random(in: 14...21)
+            } else {
+                reaction = Int.random(in: 12...17)
+            }
 
-        if flowStreak > 0 {
-            reaction = max(7, reaction - Int.random(in: 2...3))
-        }
-        if absDX >= 2 && initialDX != 0 && ((initialDX > 0 ? 1 : -1) == lastMoveDir) && Double.random(in: 0...1) < 0.35 {
-            reaction = max(7, reaction - Int.random(in: 1...2))
-        }
-        if dropDist >= 7 && placement.safeAtNextRow && Double.random(in: 0...1) < 0.14 {
-            // Brief natural human read / scan hesitation
-            reaction += Int.random(in: 6...13)
-        }
-
-        if !placement.safeAtNextRow {
-            reaction = min(reaction, 7)
-        }
-        if dropDist <= 4 {
-            reaction = min(reaction, 5)
+            if flowStreak > 0 {
+                reaction = max(7, reaction - Int.random(in: 2...3))
+            }
+            if absDX >= 2 && initialDX != 0 && ((initialDX > 0 ? 1 : -1) == lastMoveDir) && Double.random(in: 0...1) < 0.35 {
+                reaction = max(7, reaction - Int.random(in: 1...2))
+            }
+            if dropDist >= 7 && placement.safeAtNextRow && Double.random(in: 0...1) < 0.14 {
+                reaction += Int.random(in: 6...13)
+            }
+            if !placement.safeAtNextRow {
+                reaction = min(reaction, 7)
+            }
+            if dropDist <= 4 {
+                reaction = min(reaction, 5)
+            }
         }
 
         // Remember lateral direction bias
@@ -255,7 +346,9 @@ final class ShowcaseController {
 
         // Choose tap vs hold for lateral distance
         let useHold: Bool
-        if absDX >= 3 {
+        if isFast {
+            useHold = absDX >= 2
+        } else if absDX >= 3 {
             useHold = true
         } else if absDX == 2 {
             useHold = Double.random(in: 0...1) < 0.35
@@ -269,7 +362,10 @@ final class ShowcaseController {
 
         let lateralStart: Int
         let firstRotFrame: Int
-        if mustRotateBeforeSlide {
+        if isFast {
+            firstRotFrame = reaction
+            lateralStart = mustRotateBeforeSlide ? reaction + (rotCount == 2 ? 3 : 2) : reaction
+        } else if mustRotateBeforeSlide {
             firstRotFrame = reaction
             lateralStart = reaction + (rotCount == 2 ? Int.random(in: 9...12) : Int.random(in: 3...6))
         } else {
@@ -278,9 +374,11 @@ final class ShowcaseController {
             firstRotFrame = max(5, lateralStart + offset)
         }
 
-        // Drop finish profile (blends visual-confirm soft drops & deliberate hard drops since Stacker has no ghost piece)
+        // Drop finish profile
         let dropStyle: DropStyle
-        if dropDist <= 4 {
+        if isFast {
+            dropStyle = .confidentSlam(confirmDelay: Int.random(in: 1...2))
+        } else if dropDist <= 4 {
             dropStyle = .fullSoftDrop
         } else if dropDist <= 7 {
             let roll = Double.random(in: 0...1)
@@ -321,7 +419,7 @@ final class ShowcaseController {
             finalTargetX: placement.targetX,
             lateralStartFrame: lateralStart,
             useHoldForLateral: useHold,
-            tapIntervalFrames: Int.random(in: 7...11),
+            tapIntervalFrames: isFast ? 2 : Int.random(in: 7...11),
             nextLateralFrame: lateralStart,
             lateralDone: absDX == 0,
             dropStyle: dropStyle,
@@ -376,7 +474,7 @@ final class ShowcaseController {
                     plan.rotQueue.removeAll()
                     plan.rotDone = true
                 } else {
-                    plan.nextRotFrame = f + Int.random(in: 9...13)
+                    plan.nextRotFrame = f + (speedMode == .fast ? 2 : Int.random(in: 9...13))
                 }
             }
         }
@@ -614,7 +712,7 @@ final class ShowcaseController {
 
         if engine.gridX == wp.x && engine.gridY == wp.y && ((engine.currentRotation % 4) + 4) % 4 == wp.rot {
             plan.waypointIndex += 1
-            plan.nextTuckActionFrame = f + Int.random(in: 6...9)
+            plan.nextTuckActionFrame = f + (speedMode == .fast ? 2 : Int.random(in: 6...9))
         } else {
             // Re-solve if state diverged
             engine.resetHoldInputs()
