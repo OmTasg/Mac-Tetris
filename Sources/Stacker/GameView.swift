@@ -164,6 +164,36 @@ struct GameView: View {
                         Spacer()
 
                         HStack(spacing: 6) {
+                            if engine.isShowcaseActive {
+                                let level = engine.showcaseSpeedMode.rawValue
+                                let tint: Color = level == 1 ? .white.opacity(0.84) : (level == 2 ? .cyan : .yellow)
+                                Button(action: {
+                                    engine.toggleShowcaseMode()
+                                }) {
+                                    HStack(spacing: 3) {
+                                        HStack(alignment: .bottom, spacing: 1.5) {
+                                            ForEach(1...3, id: \.self) { bar in
+                                                RoundedRectangle(cornerRadius: 1)
+                                                    .fill(bar <= level ? tint : Color.white.opacity(0.22))
+                                                    .frame(width: 2.2, height: CGFloat(4 + bar * 2))
+                                            }
+                                        }
+                                        Text("\(level)")
+                                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                            .foregroundColor(tint)
+                                    }
+                                    .padding(.horizontal, 6.5)
+                                    .frame(height: 24)
+                                    .background(
+                                        Capsule()
+                                            .fill(Color.white.opacity(0.10))
+                                            .overlay(Capsule().stroke(tint.opacity(0.38), lineWidth: 0.7))
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .help("Auto-Play Speed \(level)/3 (` to cycle, 1 or Esc to stop)")
+                            }
+
                             if showHeaderRank {
                                 let badgeColor = isClassic ? Color(hex: currentRankTier.hexColor) : themeSpec.accentColor
                                 Button(action: {

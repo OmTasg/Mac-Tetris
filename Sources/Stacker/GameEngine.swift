@@ -56,9 +56,9 @@ final class GameEngine: ObservableObject {
     @Published private(set) var isStackInDangerZone: Bool = false
     @Published var isSpawning: Bool = false
 
-    // Showcase auto-play controller (kept completely off-UI so the board looks indistinguishable from manual play)
-    private(set) var isShowcaseActive: Bool = false
-    private(set) var showcaseSpeedMode: ShowcaseSpeedMode = .normal
+    // Showcase auto-play controller
+    @Published private(set) var isShowcaseActive: Bool = false
+    @Published private(set) var showcaseSpeedMode: ShowcaseSpeedMode = .normal
     private(set) var pieceSpawnCounter: Int = 0
     private let showcaseController = ShowcaseController()
 
@@ -139,31 +139,14 @@ final class GameEngine: ObservableObject {
         if !isShowcaseActive {
             startShowcaseMode()
         } else {
+            let nextMode: ShowcaseSpeedMode
             switch showcaseSpeedMode {
-            case .normal:
-                showcaseSpeedMode = .fast
-                showcaseController.updateSpeedMode(.fast, engine: self)
-            case .fast:
-                showcaseSpeedMode = .ludicrous
-                showcaseController.updateSpeedMode(.ludicrous, engine: self)
-            case .ludicrous:
-                endShowcaseModeIfNeeded()
+            case .normal: nextMode = .fast
+            case .fast: nextMode = .ludicrous
+            case .ludicrous: nextMode = .normal
             }
-        }
-    }
-
-    func stepShowcaseSpeedDown() {
-        guard isShowcaseActive, !StudyLockManager.shared.isLocked, !showHistory else { return }
-        switch showcaseSpeedMode {
-        case .ludicrous:
-            showcaseSpeedMode = .fast
-            showcaseController.updateSpeedMode(.fast, engine: self)
-        case .fast:
-            showcaseSpeedMode = .normal
-            showcaseController.updateSpeedMode(.normal, engine: self)
-        case .normal:
-            // Stay at Level 1 without ending Showcase Mode
-            break
+            showcaseSpeedMode = nextMode
+            showcaseController.updateSpeedMode(nextMode, engine: self)
         }
     }
 
