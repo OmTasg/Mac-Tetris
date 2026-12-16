@@ -360,9 +360,9 @@ final class ClickableHostingView<Content: View>: NSHostingView<Content> {
             // While showcase auto-play is active, Esc or '1' stops auto-play; manual movement inputs are swallowed
             if self.engine.isShowcaseActive {
                 switch event.keyCode {
-                case 18, 53: // '1' or Escape: stop auto-play and restore real human state without closing window
+                case 18, 53: // '1' or Escape: stop auto-play and return directly to live gameplay
                     if isDown && !event.isARepeat {
-                        self.engine.endShowcaseModeIfNeeded()
+                        self.engine.endShowcaseModeIfNeeded(resumeIfAlive: true)
                     }
                     return nil
                 case 33, 27: // Opacity down

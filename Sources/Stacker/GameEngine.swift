@@ -170,7 +170,7 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    func endShowcaseModeIfNeeded() {
+    func endShowcaseModeIfNeeded(resumeIfAlive: Bool = false) {
         guard isShowcaseActive else { return }
         isShowcaseActive = false
         showcaseSpeedMode = .normal
@@ -200,7 +200,12 @@ final class GameEngine: ObservableObject {
             spawnDelayTimer = 0
             isSpawning = false
             isDead = snap.isDead
-            isPaused = snap.isDead ? false : true
+            if resumeIfAlive && !snap.isDead && !showHistory && !StudyLockManager.shared.isLocked {
+                isPaused = false
+                startLoop()
+            } else {
+                isPaused = snap.isDead ? false : true
+            }
             pieceSpawnCounter += 1
             updateFormattedRunTime()
             updateDangerZoneStatus()
