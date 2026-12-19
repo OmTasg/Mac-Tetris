@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             self.showPanel()
         }
+        UpdateManager.shared.checkOnLaunch()
     }
 
     private func setupMainMenu() {
@@ -99,6 +100,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         menu.addItem(NSMenuItem.separator())
+        if case .readyToInstall(let ver, _) = UpdateManager.shared.state {
+            menu.addItem(NSMenuItem(title: "⬆ Install Update v\(ver) & Relaunch", action: #selector(installUpdateNow), keyEquivalent: ""))
+        } else {
+            menu.addItem(NSMenuItem(title: "Check for Updates… (v\(UpdateManager.shared.currentVersion))", action: #selector(checkForUpdatesMenu), keyEquivalent: ""))
+        }
         menu.addItem(NSMenuItem(title: "Quit Stacker", action: #selector(quitApp), keyEquivalent: "q"))
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
@@ -126,10 +132,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc func quitApp() {
+    @objc private func checkForUpdatesMenu() {
+        UpdateManager.shared.checkForUpdates(userInitiated: true)
+    }
+
+    @objc private func installUpdateNow() {
+        UpdateManager.shared.installStagedUpdateAndRelaunch()
+    }
+
+    func persistStateBeforeTermination() {
         engine.endShowcaseModeIfNeeded()
         engine.saveCurrentState()
         ScoreHistoryManager.shared.saveAndWait()
+    }
+
+    @objc func quitApp() {
+        persistStateBeforeTermination()
+        UpdateManager.shared.applyStagedUpdateOnQuitIfReady()
         NSApp.terminate(nil)
     }
 

@@ -4,6 +4,7 @@ struct ScoreHistoryView: View {
     @ObservedObject var engine: GameEngine
     @ObservedObject private var history = ScoreHistoryManager.shared
     @ObservedObject private var lockManager = StudyLockManager.shared
+    @ObservedObject private var updater = UpdateManager.shared
     var previewThemeOverride: StackerThemeID? = nil
 
     var body: some View {
@@ -92,6 +93,23 @@ struct ScoreHistoryView: View {
                         }
                         Spacer()
                     } else {
+                        if case .readyToInstall(let ver, _) = updater.state, !lockManager.isLocked {
+                            Button(action: {
+                                updater.installStagedUpdateAndRelaunch()
+                            }) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "arrow.down.circle.fill")
+                                        .font(.system(size: 10))
+                                    Text("Update v\(ver)")
+                                        .font(.system(size: 10, weight: .bold))
+                                }
+                                .foregroundColor(.black)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(Capsule().fill(Color.green))
+                            }
+                            .buttonStyle(.plain)
+                        }
                         Spacer()
                         Button(isPreview ? "Exit Preview" : "Close") {
                             if isPreview {

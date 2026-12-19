@@ -59,7 +59,23 @@ A native macOS menu bar puzzle app built in Swift & SwiftUI — floating cleanly
 
 ---
 
-## 🚀 How to Run
+## 📦 Download & Install (macOS 13+, Apple Silicon & Intel)
+
+### Option 1: One-Line Installer (Recommended — Auto-Updates Enabled)
+```bash
+curl -fsSL https://github.com/OmTasg/Mac-Tetris/releases/latest/download/install.sh | bash
+```
+
+### Option 2: Graphical `.dmg` Installer
+1. Download **`Stacker-v1.1.0-Installer.dmg`** (or the latest release) from the [Releases](https://github.com/OmTasg/Mac-Tetris/releases/latest) page.
+2. Open the `.dmg` and drag **Stacker.app** into **Applications**.
+3. On first launch, if macOS asks because the app is ad-hoc signed, right-click **Stacker.app** → **Open** (or run `xattr -cr /Applications/Stacker.app`).
+
+Stacker automatically checks GitHub Releases for newer versions and lets you install & relaunch with one click from the menu bar (`Check for Updates…`).
+
+---
+
+## 🚀 Build From Source
 
 Build and launch from terminal:
 ```bash

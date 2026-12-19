@@ -1,0 +1,30 @@
+name: Release macOS Universal
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package Universal Stacker.app, DMG, ZIP, and install.sh
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          ./scripts/package_release.sh "$VERSION" "${GITHUB_RUN_NUMBER:-1}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/Stacker-macOS.zip
+            dist/Stacker-*-Installer.dmg
+            dist/install.sh
+            dist/SHA256SUMS.txt
