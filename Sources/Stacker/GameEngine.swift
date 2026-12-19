@@ -538,10 +538,10 @@ final class GameEngine: ObservableObject {
         peakRowsSinceBreakWatch = cleanliness.rowHeight
         if afterSkip {
             // Progressively stricter re-check cadence after skipping a break
-            breakCooldownTarget = StudyLockManager.shared.sessionNudgeSkips >= 2 ? 3 : 4
+            breakCooldownTarget = StudyLockManager.shared.sessionNudgeSkips >= 2 ? 2 : 3
         } else {
-            // Wait until active clearing brings stack down near the bottom
-            breakCooldownTarget = cleanliness.rowHeight >= 4 ? 3 : 5
+            // Prompt shortly after clearing down near the bottom
+            breakCooldownTarget = cleanliness.rowHeight >= 4 ? 3 : 4
         }
     }
 
@@ -588,12 +588,12 @@ final class GameEngine: ObservableObject {
         clearsSinceBreakWatch += clearedLines
         peakRowsSinceBreakWatch = max(peakRowsSinceBreakWatch, clean.rowHeight)
 
-        // Strict near-empty triggers: only fire when board is completely cleared or practically nothing remains at the bottom
-        let isPerfectClear = (clean.occupiedCells == 0 && clearedLines > 0 && piecesSinceBreakWatch >= 2)
-        let isBottomRowClear = (clearedLines > 0 && clean.occupiedCells <= 8 && clean.rowHeight <= 1 && clean.holes == 0 && piecesSinceBreakWatch >= max(2, breakCooldownTarget - 1))
-        let isAlmostNothingLeft = (clean.occupiedCells <= 5 && clean.rowHeight <= 2 && clean.holes == 0 && clearsSinceBreakWatch > 0 && piecesSinceBreakWatch >= breakCooldownTarget)
+        // Clean-board triggers: catch full clears, 1-2 row clears, and low clean 3-row stacks
+        let isPerfectClear = (clean.occupiedCells == 0 && clearedLines > 0)
+        let isBottomClear = (clearedLines > 0 && clean.rowHeight <= 2 && clean.occupiedCells <= 14 && clean.holes <= 1 && piecesSinceBreakWatch >= 2)
+        let isCleanLowBoard = (clean.rowHeight <= 3 && clean.occupiedCells <= 16 && clean.holes == 0 && clearsSinceBreakWatch > 0 && piecesSinceBreakWatch >= breakCooldownTarget)
 
-        guard isPerfectClear || isBottomRowClear || isAlmostNothingLeft else {
+        guard isPerfectClear || isBottomClear || isCleanLowBoard else {
             return
         }
 

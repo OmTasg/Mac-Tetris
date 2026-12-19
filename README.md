@@ -19,7 +19,7 @@ A native macOS menu bar puzzle app built in Swift & SwiftUI — floating cleanly
 
 - **Break Guard (Clean-Board Focus Prompt)**:
   - One-click toggle via the footer bell icon (`🔔`), pressing **`N`**, the Study Lock tab switch, or the right-click menu bar menu; displays a glowing amber **`● Break ON`** pill in the bottom bar when armed.
-  - Detects true near-empty stopping points (clear `0`-block boards, line clears down to `<= 8` blocks on the bottom row with `0` holes, or `<= 5` stray blocks across the bottom `2` rows with `0` holes after clearing), automatically pauses the game, and opens the Study Lock prompt with a one-click **`Lock & Close App`** button.
+  - Detects clean low-board stopping points (`0`-block clears, line clears down to `<= 14` blocks across `<= 2` rows with `<= 1` hole, or `<= 16` blocks across `<= 3` rows with `0` holes after clearing), automatically pauses the game, and opens the Study Lock prompt with a one-click **`Lock & Close App`** button.
   - Enforces strict cooldowns (`3–4` pieces after skipping), disables modal `✕` dismissal during an active nudge, and requires explicit two-tap skip confirmation alongside escalating accountability warnings on repeat skips.
 
 - **Stealth Showcase Autopilot Mode**:
