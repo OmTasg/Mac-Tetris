@@ -7,4 +7,5 @@ DerivedData/
 .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
 .netrc
 Stacker.app/Contents/MacOS/Stacker
+Stacker.app/Contents/_CodeSignature/
 /dist
