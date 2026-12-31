@@ -4,6 +4,18 @@ A native macOS menu bar puzzle app built in Swift & SwiftUI — floating cleanly
 
 ---
 
+## 📸 Demo & Screenshots
+
+| Live Autopilot Demo | Classic + Break Guard | Cyberpunk 2099 Theme |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/gameplay-demo.gif" alt="Live Showcase Gameplay Demo" width="230" /> | <img src="docs/screenshots/gameplay-classic.png" alt="Classic Gameplay with Break Guard" width="230" /> | <img src="docs/screenshots/gameplay-cyberpunk.png" alt="Cyberpunk 2099 Gameplay Backdrop" width="230" /> |
+
+| All-Time Stats & Ranks | 20-Tier Themes Gallery | Study Lock (Gargantua) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/analytics-stats.png" alt="All-Time Score Analytics Dashboard" width="230" /> | <img src="docs/screenshots/themes-gallery.png" alt="Themes and Customizations Tab" width="230" /> | <img src="docs/screenshots/study-lock.png" alt="Study Lock Gargantua Shader" width="230" /> |
+
+---
+
 ## ✨ Features
 
 - **Always-on-Top Menu Bar Overlay**:
